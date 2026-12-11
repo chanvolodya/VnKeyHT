@@ -9,7 +9,10 @@ fn type_with(e: &mut Engine, keys: &str) -> String {
     for ch in keys.chars() {
         let out = e.process_char(ch);
         if out.handled {
-            assert!(out.backspaces <= screen.len(), "too many backspaces for {keys:?}");
+            assert!(
+                out.backspaces <= screen.len(),
+                "too many backspaces for {keys:?}"
+            );
             for _ in 0..out.backspaces {
                 screen.pop();
             }
@@ -133,7 +136,12 @@ fn convert_viqr_and_composite() {
         "ê\u{323}"
     );
     assert_eq!(
-        convert("e\u{302}\u{323}", Charset::UnicodeComposite, Charset::Unicode).unwrap(),
+        convert(
+            "e\u{302}\u{323}",
+            Charset::UnicodeComposite,
+            Charset::Unicode
+        )
+        .unwrap(),
         "ệ"
     );
 }

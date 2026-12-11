@@ -1,7 +1,7 @@
 use crate::{
     chars,
     keymap::{self, Mark},
-    syllable, tone, EngineConfig, InputMethod,
+    syllable, tone, EngineConfig, InputMethod, MacroTable,
 };
 
 /// A replacement of the text immediately before the caret.
@@ -18,6 +18,9 @@ pub struct KeyOutput {
 /// Stateful composer for a single stream of keystrokes.
 pub struct Engine {
     config: EngineConfig,
+    macros: MacroTable,
+    sentence: Sentence,
+    capitalize_word: bool,
     raw: Vec<RawKey>,
     letters: Vec<char>,
     tone: Option<tone::Tone>,
@@ -30,6 +33,24 @@ pub struct Engine {
 struct RawKey {
     ch: char,
     owner: Owner,
+    escaped: Option<char>,
+}
+
+#[derive(PartialEq, Eq)]
+enum Sentence {
+    Start,
+    Body,
+    AfterPunctuation,
+}
+
+impl RawKey {
+    fn new(ch: char, owner: Owner) -> Self {
+        Self {
+            ch,
+            owner,
+            escaped: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -57,6 +78,9 @@ impl Engine {
     pub fn new(config: EngineConfig) -> Self {
         Self {
             config,
+            macros: MacroTable::new(),
+            sentence: Sentence::Start,
+            capitalize_word: false,
             raw: Vec::new(),
             letters: Vec::new(),
             tone: None,
@@ -78,8 +102,22 @@ impl Engine {
         self.config = config;
     }
 
+    /// Replace the table used to expand shortcuts at word boundaries.
+    pub fn set_macros(&mut self, macros: MacroTable) {
+        self.macros = macros;
+    }
+
     /// Process one platform-translated character, including its case.
     pub fn process_char(&mut self, ch: char) -> KeyOutput {
+        let alphabetic = ch.is_alphabetic();
+        let inserts_letter = self.config.method == InputMethod::Telex && matches!(ch, '[' | ']');
+        if self.sentence != Sentence::Body
+            && self.letters.is_empty()
+            && (alphabetic || inserts_letter)
+        {
+            self.capitalize_word = self.config.auto_capitalize && self.sentence == Sentence::Start;
+            self.sentence = Sentence::Body;
+        }
         let key = ch.to_ascii_lowercase();
         if key.is_ascii() {
             let key_bit = 1_u128 << (key as u32);
@@ -93,7 +131,7 @@ impl Engine {
             if let Some(mark) = keymap::mark(self.config.method, key) {
                 if let Some((change, owner)) = self.apply_mark(mark, ch) {
                     self.last_edit = Some(Edit { key, change });
-                    self.raw.push(RawKey { ch, owner });
+                    self.raw.push(RawKey::new(ch, owner));
                     return self.update_display(Some(ch));
                 }
             }
@@ -107,7 +145,7 @@ impl Engine {
                 if let Some(tail) = keymap::quick_tail(key) {
                     let owner = Owner::Letter(self.letters.len());
                     self.letters.push(chars::match_case(tail, ch));
-                    self.raw.push(RawKey { ch, owner });
+                    self.raw.push(RawKey::new(ch, owner));
                     self.last_edit = Some(Edit {
                         key,
                         change: Change::Append,
@@ -141,6 +179,10 @@ impl Engine {
             return self.finish_word(ch);
         }
 
+        if alphabetic && (self.config.auto_capitalize || self.config.macros_enabled) {
+            return self.append_literal(ch);
+        }
+
         self.reset();
         KeyOutput::default()
     }
@@ -154,6 +196,9 @@ impl Engine {
             return KeyOutput::default();
         }
         if self.letters.is_empty() {
+            if self.capitalize_word {
+                self.reset_sentence();
+            }
             self.reset();
             return KeyOutput::default();
         }
@@ -179,12 +224,13 @@ impl Engine {
         self.literal_keys = 0;
         self.display.clear();
         self.scratch.clear();
+        self.capitalize_word = false;
     }
 
-    /// Reset sentence capitalization context.
-    ///
-    /// Reserved for sentence capitalization support.
-    pub fn reset_sentence(&mut self) {}
+    /// Treat the next word as the start of a sentence.
+    pub fn reset_sentence(&mut self) {
+        self.sentence = Sentence::Start;
+    }
 
     /// Return the visible, uncommitted word.
     pub fn current_word(&self) -> &str {
@@ -201,13 +247,13 @@ impl Engine {
     fn push_letter(&mut self, letter: char, raw: char) {
         let owner = Owner::Letter(self.letters.len());
         self.letters.push(letter);
-        self.raw.push(RawKey { ch: raw, owner });
+        self.raw.push(RawKey::new(raw, owner));
         self.last_edit = None;
     }
 
     fn append_literal(&mut self, ch: char) -> KeyOutput {
         self.push_letter(ch, ch);
-        if self.tone.is_none() {
+        if self.tone.is_none() && !(self.capitalize_word && self.letters.len() == 1) {
             self.display.push(ch);
             KeyOutput::default()
         } else {
@@ -291,7 +337,7 @@ impl Engine {
                     // In Telex, uwo already renders ươ. Accept an explicit w after that o.
                     ('ư', 'ơ')
                         if self.is_telex()
-                            && matches!(self.raw.last(), Some(RawKey { ch: 'o' | 'O', owner: Owner::Letter(index) }) if *index == second) =>
+                            && matches!(self.raw.last(), Some(RawKey { ch: 'o' | 'O', owner: Owner::Letter(index), .. }) if *index == second) =>
                     {
                         self.try_shape(second, 'ơ', None)
                     }
@@ -394,15 +440,24 @@ impl Engine {
             self.revert(edit.change);
         }
         // The repeated pair is an explicit escape and contributes one literal key on restore.
-        self.raw.pop();
+        let escaped = self.raw.pop().map(|entry| entry.ch);
         self.literal_keys |= key_bit;
         self.push_letter(ch, ch);
+        if let Some(entry) = self.raw.last_mut() {
+            entry.escaped = escaped;
+        }
         self.update_display(Some(ch))
     }
 
     fn finish_word(&mut self, boundary: char) -> KeyOutput {
-        let mut output = KeyOutput::default();
-        if self.config.auto_restore
+        let output = if let Some(mut insert) = self.macro_replacement() {
+            insert.push(boundary);
+            KeyOutput {
+                handled: true,
+                backspaces: self.display.chars().count(),
+                insert,
+            }
+        } else if self.config.auto_restore
             && !self
                 .display
                 .chars()
@@ -410,12 +465,58 @@ impl Engine {
             && !syllable::valid(&self.letters, self.tone, false)
         {
             self.scratch.clear();
-            self.scratch.extend(self.raw.iter().map(|entry| entry.ch));
+            for (index, entry) in self.raw.iter().enumerate() {
+                push_letter(
+                    &mut self.scratch,
+                    entry.ch,
+                    self.capitalize_word && index == 0,
+                );
+            }
             self.scratch.push(boundary);
-            output = diff(&self.display, &self.scratch, Some(boundary));
+            diff(&self.display, &self.scratch, Some(boundary))
+        } else {
+            KeyOutput::default()
+        };
+        if matches!(boundary, '\r' | '\n')
+            || (boundary.is_whitespace() && self.sentence == Sentence::AfterPunctuation)
+        {
+            self.sentence = Sentence::Start;
+        } else if matches!(boundary, '.' | '!' | '?') && self.sentence != Sentence::Start {
+            self.sentence = Sentence::AfterPunctuation;
+        } else if boundary.is_ascii_digit() && self.sentence == Sentence::AfterPunctuation {
+            self.sentence = Sentence::Body;
         }
         self.reset();
         output
+    }
+
+    fn macro_replacement(&mut self) -> Option<String> {
+        if !self.config.macros_enabled || self.macros.is_empty() || self.raw.is_empty() {
+            return None;
+        }
+        let keys = || {
+            self.raw
+                .iter()
+                .flat_map(|entry| entry.escaped.into_iter().chain([entry.ch]))
+        };
+        self.scratch.clear();
+        self.scratch.extend(keys().flat_map(char::to_lowercase));
+        let value = self.macros.get_lowercase(&self.scratch)?;
+        let mut letters = keys().filter(|ch| ch.is_alphabetic());
+        let starts_uppercase = letters.next().is_some_and(char::is_uppercase);
+        if starts_uppercase && letters.all(char::is_uppercase) {
+            return Some(value.to_uppercase());
+        }
+        if starts_uppercase || self.capitalize_word {
+            if let Some((index, ch)) = value.char_indices().find(|(_, ch)| ch.is_alphabetic()) {
+                let mut capitalized = String::with_capacity(value.len() + 1);
+                capitalized.push_str(&value[..index]);
+                capitalized.extend(ch.to_uppercase());
+                capitalized.push_str(&value[index + ch.len_utf8()..]);
+                return Some(capitalized);
+            }
+        }
+        Some(value.to_owned())
     }
 
     fn update_display(&mut self, original: Option<char>) -> KeyOutput {
@@ -424,14 +525,27 @@ impl Engine {
             tone::position(&self.letters, self.config.tone_style).map(|index| (index, tone))
         });
         for (index, &letter) in self.letters.iter().enumerate() {
-            self.scratch.push(match mark {
+            let letter = match mark {
                 Some((position, tone)) if position == index => chars::with_tone(letter, tone),
                 _ => letter,
-            });
+            };
+            push_letter(
+                &mut self.scratch,
+                letter,
+                self.capitalize_word && index == 0,
+            );
         }
         let output = diff(&self.display, &self.scratch, original);
         std::mem::swap(&mut self.display, &mut self.scratch);
         output
+    }
+}
+
+fn push_letter(text: &mut String, ch: char, capitalize: bool) {
+    if capitalize {
+        text.extend(ch.to_uppercase());
+    } else {
+        text.push(ch);
     }
 }
 

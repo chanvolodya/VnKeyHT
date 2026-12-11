@@ -1,7 +1,7 @@
 use crate::tone::Tone;
 
 // Columns are unmarked, acute, grave, hook, tilde and dot below.
-const VOWELS: [([char; 6], [char; 6]); 12] = [
+pub(crate) const VOWELS: [([char; 6], [char; 6]); 12] = [
     (
         ['a', 'á', 'à', 'ả', 'ã', 'ạ'],
         ['A', 'Á', 'À', 'Ả', 'Ã', 'Ạ'],

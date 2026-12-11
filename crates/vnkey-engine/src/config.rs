@@ -40,9 +40,9 @@ pub struct EngineConfig {
     pub quick_telex: bool,
     /// Interpret `w` as `ư` at the beginning of a Telex syllable.
     pub w_as_u_horn: bool,
-    /// Reserved for macro expansion.
+    /// Expand matching shortcuts at word boundaries.
     pub macros_enabled: bool,
-    /// Reserved for sentence capitalization.
+    /// Capitalize the first letter of a sentence.
     pub auto_capitalize: bool,
 }
 
