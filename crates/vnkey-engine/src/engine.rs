@@ -193,6 +193,7 @@ impl Engine {
             && tone::position(&self.letters, self.config.tone_style)
                 == self.letters.len().checked_sub(1);
         if self.letters.pop().is_none() {
+            self.sentence = Sentence::Body;
             return KeyOutput::default();
         }
         if self.letters.is_empty() {

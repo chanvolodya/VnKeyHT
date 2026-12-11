@@ -20,7 +20,7 @@ pub enum Charset {
 /// An error converting text to or from a legacy byte encoding.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ConvertError {
-    /// Legacy encodings represent each input byte as U+0000–U+00FF.
+    /// An out-of-range byte error retained for API compatibility.
     #[error("{character:?} is outside the byte range for {charset:?}")]
     InvalidByte {
         /// The source encoding.
@@ -28,29 +28,22 @@ pub enum ConvertError {
         /// The scalar found in the input.
         character: char,
     },
-    /// The destination encoding has no mapping for this scalar.
+    /// A Latin-1 character conflicts with a byte used for Vietnamese letters.
     #[error("{character:?} cannot be represented in {charset:?}")]
     Unrepresentable {
         /// The destination encoding.
         charset: Charset,
-        /// The scalar with no mapping.
+        /// The conflicting scalar.
         character: char,
     },
 }
 
 /// Convert between encodings. Legacy bytes are represented directly as U+0000–U+00FF.
 ///
-/// Unmapped Latin-1 bytes pass through. Some values share bytes with Vietnamese letters.
-/// Converting to the same charset returns the input unchanged after byte-range validation.
+/// Other Unicode characters pass through when they sit outside the byte range or
+/// have no byte conflict with Vietnamese letters. Converting to the same charset
+/// copies the input verbatim.
 pub fn convert(text: &str, from: Charset, to: Charset) -> Result<String, ConvertError> {
-    if matches!(from, Charset::Tcvn3 | Charset::VniWindows) {
-        if let Some(character) = text.chars().find(|&ch| ch > '\u{ff}') {
-            return Err(ConvertError::InvalidByte {
-                charset: from,
-                character,
-            });
-        }
-    }
     if from == to {
         return Ok(text.to_owned());
     }
@@ -263,7 +256,10 @@ fn encode_legacy(text: &str, charset: Charset) -> Result<String, ConvertError> {
             (Charset::VniWindows, _, Some(vowel)) => {
                 VNI[vowel.row][usize::from(vowel.upper)][vowel.tone]
             }
-            _ if ch <= '\u{ff}' => ch as u16,
+            _ if !conflicts_with_legacy_byte(ch, charset) => {
+                result.push(ch);
+                continue;
+            }
             _ => {
                 return Err(ConvertError::Unrepresentable {
                     charset,
@@ -280,6 +276,25 @@ fn encode_legacy(text: &str, charset: Charset) -> Result<String, ConvertError> {
     Ok(result)
 }
 
+fn conflicts_with_legacy_byte(ch: char, charset: Charset) -> bool {
+    if !('\u{80}'..='\u{ff}').contains(&ch) {
+        return false;
+    }
+    let byte = ch as u8;
+    match charset {
+        Charset::Tcvn3 => decode_tcvn_char(ch) != ch,
+        Charset::VniWindows => {
+            matches!(byte, 0xf1 | 0xd1)
+                || VNI
+                    .iter()
+                    .flatten()
+                    .flatten()
+                    .any(|code| code.to_le_bytes().contains(&byte))
+        }
+        _ => false,
+    }
+}
+
 fn tcvn_byte(vowel: Vowel) -> u8 {
     if vowel.upper && vowel.tone == 0 {
         TCVN_UPPER_BASE[vowel.row]
@@ -289,38 +304,40 @@ fn tcvn_byte(vowel: Vowel) -> u8 {
 }
 
 fn decode_tcvn(text: &str) -> String {
-    text.chars()
-        .map(|ch| match ch {
-            '\u{ae}' => 'đ',
-            '\u{a7}' => 'Đ',
-            _ if ch.is_ascii() => ch,
-            _ => {
-                let byte = ch as u8;
-                if let Some(row) = TCVN_UPPER_BASE.iter().position(|&code| code == byte) {
-                    return Vowel {
-                        row,
-                        tone: 0,
-                        upper: true,
-                    }
-                    .unicode();
+    text.chars().map(decode_tcvn_char).collect()
+}
+
+fn decode_tcvn_char(ch: char) -> char {
+    match ch {
+        '\u{ae}' => 'đ',
+        '\u{a7}' => 'Đ',
+        '\u{80}'..='\u{ff}' => {
+            let byte = ch as u8;
+            if let Some(row) = TCVN_UPPER_BASE.iter().position(|&code| code == byte) {
+                return Vowel {
+                    row,
+                    tone: 0,
+                    upper: true,
                 }
-                TCVN_LOWER
-                    .iter()
-                    .enumerate()
-                    .find_map(|(row, codes)| {
-                        codes.iter().position(|&code| code == byte).map(|tone| {
-                            Vowel {
-                                row,
-                                tone,
-                                upper: false,
-                            }
-                            .unicode()
-                        })
-                    })
-                    .unwrap_or(ch)
+                .unicode();
             }
-        })
-        .collect()
+            TCVN_LOWER
+                .iter()
+                .enumerate()
+                .find_map(|(row, codes)| {
+                    codes.iter().position(|&code| code == byte).map(|tone| {
+                        Vowel {
+                            row,
+                            tone,
+                            upper: false,
+                        }
+                        .unicode()
+                    })
+                })
+                .unwrap_or(ch)
+        }
+        _ => ch,
+    }
 }
 
 fn decode_vni(text: &str) -> String {
@@ -330,11 +347,12 @@ fn decode_vni(text: &str) -> String {
         let letter = match ch {
             '\u{f1}' => 'đ',
             '\u{d1}' => 'Đ',
+            _ if ch > '\u{ff}' => ch,
             _ => {
                 let prefix = ch as u16;
                 let pair = input
                     .peek()
-                    .filter(|&&second| second >= '\u{80}')
+                    .filter(|&&second| ('\u{80}'..='\u{ff}').contains(&second))
                     .and_then(|&second| vni_letter(prefix | ((second as u16) << 8)));
                 if let Some(letter) = pair {
                     input.next();

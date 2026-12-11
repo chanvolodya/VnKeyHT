@@ -34,8 +34,14 @@ impl MacroTable {
     }
 
     /// Insert or replace a shortcut.
+    /// CRLF and lone CR in the replacement are normalized to LF.
     pub fn insert(&mut self, key: &str, value: &str) {
-        self.entries.insert(normalize(key), value.to_owned());
+        let value = if value.contains('\r') {
+            value.replace("\r\n", "\n").replace('\r', "\n")
+        } else {
+            value.to_owned()
+        };
+        self.entries.insert(normalize(key), value);
     }
 
     /// Remove a shortcut, returning whether it was present.
@@ -71,6 +77,8 @@ impl MacroTable {
 
     /// Parse one `key:value` entry per line, ignoring blank lines and semicolon comments.
     /// A duplicate key replaces the earlier entry. Colons and spaces in values are preserved.
+    /// In values, `\n` represents a line feed and `\\` a literal backslash.
+    /// Other backslash sequences are preserved.
     pub fn parse_unikey(text: &str) -> Result<Self, MacroError> {
         let mut table = Self::new();
         for (index, entry) in text
@@ -91,12 +99,28 @@ impl MacroTable {
             if key.is_empty() {
                 return Err(MacroError::EmptyKey { line });
             }
-            table.insert(key, value);
+            let mut decoded = String::with_capacity(value.len());
+            let mut chars = value.chars().peekable();
+            while let Some(ch) = chars.next() {
+                match (ch, chars.peek()) {
+                    ('\\', Some('n')) => {
+                        chars.next();
+                        decoded.push('\n');
+                    }
+                    ('\\', Some('\\')) => {
+                        chars.next();
+                        decoded.push('\\');
+                    }
+                    _ => decoded.push(ch),
+                }
+            }
+            table.insert(key, &decoded);
         }
         Ok(table)
     }
 
     /// Export shortcuts in key order, one `key:value` entry per line.
+    /// Line feeds in values are escaped as `\n` and backslashes as `\\`.
     pub fn to_unikey(&self) -> String {
         let mut entries: Vec<_> = self.iter().collect();
         entries.sort_unstable();
@@ -104,7 +128,13 @@ impl MacroTable {
         for (key, value) in entries {
             text.push_str(key);
             text.push(':');
-            text.push_str(value);
+            for ch in value.chars() {
+                match ch {
+                    '\n' => text.push_str("\\n"),
+                    '\\' => text.push_str("\\\\"),
+                    _ => text.push(ch),
+                }
+            }
             text.push('\n');
         }
         text

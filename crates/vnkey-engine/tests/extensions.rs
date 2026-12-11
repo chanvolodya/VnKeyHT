@@ -154,19 +154,40 @@ fn viqr_escapes_literal_punctuation_and_d_pairs() {
 }
 
 #[test]
-fn legacy_conversion_errors_identify_the_offending_scalar() {
-    for charset in [Charset::Tcvn3, Charset::VniWindows] {
-        for character in ['🙂', '你', '\u{100}'] {
-            let text = format!("ASCII{character}");
-            assert_eq!(
-                convert(&text, charset, Charset::Unicode),
-                Err(ConvertError::InvalidByte { charset, character })
-            );
-            assert_eq!(
-                convert(&text, Charset::Unicode, charset),
-                Err(ConvertError::Unrepresentable { charset, character })
-            );
-        }
+fn legacy_conversion_preserves_unicode_outside_the_byte_range() {
+    let text = "Giá “tốt” — 5€ 😀";
+    for (charset, encoded) in [
+        (Charset::Tcvn3, "Gi¸ “tèt” — 5€ 😀"),
+        (Charset::VniWindows, "Giaù “toát” — 5€ 😀"),
+    ] {
+        assert_eq!(convert(text, Charset::Unicode, charset).unwrap(), encoded);
+        assert_eq!(convert(encoded, charset, Charset::Unicode).unwrap(), text);
+        assert_eq!(convert(encoded, charset, charset).unwrap(), encoded);
+        let passthrough = "a🛡 ‘ ’ – … 你\u{100} \u{a0}¯";
+        assert_eq!(
+            convert(passthrough, Charset::Unicode, charset).unwrap(),
+            passthrough
+        );
+        assert_eq!(
+            convert(passthrough, charset, Charset::Unicode).unwrap(),
+            passthrough
+        );
+    }
+}
+
+#[test]
+fn legacy_conversion_errors_identify_conflicting_latin1_characters() {
+    for (charset, character) in [
+        (Charset::Tcvn3, '¡'),
+        (Charset::Tcvn3, '©'),
+        (Charset::Tcvn3, '®'),
+        (Charset::VniWindows, 'ñ'),
+        (Charset::VniWindows, 'ø'),
+    ] {
+        assert_eq!(
+            convert(&format!("a{character}"), Charset::Unicode, charset),
+            Err(ConvertError::Unrepresentable { charset, character })
+        );
     }
 }
 
@@ -214,6 +235,34 @@ fn type_keys(engine: &mut Engine, keys: &str) -> String {
         }
     }
     screen.into_iter().collect()
+}
+
+#[test]
+fn multiline_macros_roundtrip_and_expand_with_line_feeds() {
+    for (value, stored, exported) in [
+        (
+            "thân ái,\r\nAn\rViệt Nam\n",
+            "thân ái,\nAn\nViệt Nam\n",
+            r"thân ái,\nAn\nViệt Nam\n",
+        ),
+        (r"C:\new\work\", r"C:\new\work\", r"C:\\new\\work\\"),
+    ] {
+        let mut original = MacroTable::new();
+        original.insert("sig", value);
+        assert_eq!(original.get("sig"), Some(stored));
+        let file = format!("sig:{exported}\n");
+        assert_eq!(original.to_unikey(), file);
+        let imported = MacroTable::parse_unikey(&file).unwrap();
+        assert_eq!(imported.get("sig"), Some(stored));
+        for table in [original, imported] {
+            let mut engine = Engine::new(EngineConfig {
+                macros_enabled: true,
+                ..EngineConfig::default()
+            });
+            engine.set_macros(table);
+            assert_eq!(type_keys(&mut engine, "sig "), format!("{stored} "));
+        }
+    }
 }
 
 #[test]
@@ -272,6 +321,10 @@ fn capitalization_preserves_composition_and_original_macro_case() {
         ("x\ny", "X\nY"),
         ("wow ", "Wow "),
         ("a\u{8}b", "B"),
+        ("a. \u{8}b", "A.b"),
+        ("a. \u{8}\u{8}b", "Ab"),
+        ("a.\u{8} b", "A b"),
+        (" \u{8}b", "b"),
         ("ê? đuowngf", "Ê? Đường"),
         ("[", "Ơ"),
         ("vn. VN ", "Việt nam. VIỆT NAM "),
