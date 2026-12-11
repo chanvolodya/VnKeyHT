@@ -1,4 +1,13 @@
 //! Native keyboard hooks and text replacement for the Vietnamese input engine.
+//!
+//! [KeyboardBackend::run] installs the hook and runs the event loop on the
+//! calling thread. The hook callback delivers a [KeyEvent] to the handler,
+//! which can call [send_output] to replace text before returning a [KeyAction].
+//! Return promptly from the handler. Windows can remove a low-level keyboard
+//! hook if its callback exceeds the system's `LowLevelHooksTimeout`.
+//!
+//! On an interactive Windows desktop, run the end-to-end example from the
+//! workspace root with `cargo run -p vnkey-platform --example e2e_windows`.
 #![deny(missing_docs)]
 
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
@@ -10,6 +19,18 @@
 mod native;
 
 pub use native::{foreground_app, send_output};
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn output_chars(text: &str) -> impl Iterator<Item = char> + '_ {
+    let mut chars = text.chars().peekable();
+    std::iter::from_fn(move || match chars.next()? {
+        '\r' => {
+            chars.next_if_eq(&'\n');
+            Some('\n')
+        }
+        ch => Some(ch),
+    })
+}
 
 /// Whether the native hook should pass or suppress the original event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

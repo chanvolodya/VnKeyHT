@@ -237,13 +237,15 @@ unsafe fn keyboard_kind(event: CGEventRef) -> KeyEventKind {
     }
 }
 
-/// Send Backspace presses and then Unicode text to the current session.
+/// Send Backspace presses and then text to the current session.
+///
+/// Line endings and tabs are sent as Return and Tab key presses.
 pub fn send_output(backspaces: usize, text: &str) -> Result<(), PlatformError> {
     if backspaces == 0 && text.is_empty() {
         return Ok(());
     }
     let count = backspaces
-        .checked_add(text.chars().count())
+        .checked_add(crate::output_chars(text).count())
         .and_then(|pairs| pairs.checked_mul(2))
         .ok_or(PlatformError::OutputTooLarge)?;
     let mut events = Vec::new();
@@ -255,8 +257,12 @@ pub fn send_output(backspaces: usize, text: &str) -> Result<(), PlatformError> {
     for _ in 0..backspaces {
         push_pair(&mut events, &source, KeyCode::DELETE, &[])?;
     }
-    for ch in text.chars() {
-        push_pair(&mut events, &source, 0, ch.encode_utf16(&mut [0; 2]))?;
+    for ch in crate::output_chars(text) {
+        match ch {
+            '\n' => push_pair(&mut events, &source, KeyCode::RETURN, &[])?,
+            '\t' => push_pair(&mut events, &source, KeyCode::TAB, &[])?,
+            _ => push_pair(&mut events, &source, 0, ch.encode_utf16(&mut [0; 2]))?,
+        }
     }
     for event in events {
         event.post(CGEventTapLocation::Session);

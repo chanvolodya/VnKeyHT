@@ -477,7 +477,9 @@ fn native_error(operation: &'static str, error: Error) -> PlatformError {
     }
 }
 
-/// Send Backspace presses followed by UTF-16 text in one native input batch.
+/// Send Backspace presses and then text in one native input batch.
+///
+/// Line endings and tabs are sent as Return and Tab key presses.
 pub fn send_output(backspaces: usize, text: &str) -> Result<(), PlatformError> {
     let inputs = build_inputs(backspaces, text)?;
     if inputs.is_empty() {
@@ -500,7 +502,7 @@ pub fn send_output(backspaces: usize, text: &str) -> Result<(), PlatformError> {
 
 fn build_inputs(backspaces: usize, text: &str) -> Result<Vec<INPUT>, PlatformError> {
     let count = backspaces
-        .checked_add(text.encode_utf16().count())
+        .checked_add(crate::output_chars(text).map(char::len_utf16).sum())
         .and_then(|pairs| pairs.checked_mul(2))
         .filter(|&count| u32::try_from(count).is_ok())
         .ok_or(PlatformError::OutputTooLarge)?;
@@ -511,8 +513,16 @@ fn build_inputs(backspaces: usize, text: &str) -> Result<Vec<INPUT>, PlatformErr
     for _ in 0..backspaces {
         push_pair(&mut inputs, VK_BACK, 0, KEYBD_EVENT_FLAGS(0));
     }
-    for unit in text.encode_utf16() {
-        push_pair(&mut inputs, VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE);
+    for ch in crate::output_chars(text) {
+        match ch {
+            '\n' => push_pair(&mut inputs, VK_RETURN, 0, KEYBD_EVENT_FLAGS(0)),
+            '\t' => push_pair(&mut inputs, VK_TAB, 0, KEYBD_EVENT_FLAGS(0)),
+            _ => {
+                for &unit in ch.encode_utf16(&mut [0; 2]).iter() {
+                    push_pair(&mut inputs, VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE);
+                }
+            }
+        }
     }
     Ok(inputs)
 }

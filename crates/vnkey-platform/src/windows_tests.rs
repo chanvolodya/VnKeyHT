@@ -58,8 +58,32 @@ fn builds_marked_backspace_and_unicode_pairs_in_order() {
         (VIRTUAL_KEY(0), 0xD83D, KEYEVENTF_UNICODE),
         (VIRTUAL_KEY(0), 0xDE00, KEYEVENTF_UNICODE),
     ];
+    assert_input_pairs(&inputs, &expected);
+    assert!(build_inputs(0, "").unwrap().is_empty());
+    assert!(matches!(
+        build_inputs(usize::MAX, "a"),
+        Err(PlatformError::OutputTooLarge)
+    ));
+}
+
+#[test]
+fn builds_native_return_and_tab_pairs_in_text_order() {
+    let inputs = build_inputs(1, "a\n\r\n\t\rb").unwrap();
+    let expected = [
+        (VK_BACK, 0, KEYBD_EVENT_FLAGS(0)),
+        (VIRTUAL_KEY(0), u16::from(b'a'), KEYEVENTF_UNICODE),
+        (VK_RETURN, 0, KEYBD_EVENT_FLAGS(0)),
+        (VK_RETURN, 0, KEYBD_EVENT_FLAGS(0)),
+        (VK_TAB, 0, KEYBD_EVENT_FLAGS(0)),
+        (VK_RETURN, 0, KEYBD_EVENT_FLAGS(0)),
+        (VIRTUAL_KEY(0), u16::from(b'b'), KEYEVENTF_UNICODE),
+    ];
+    assert_input_pairs(&inputs, &expected);
+}
+
+fn assert_input_pairs(inputs: &[INPUT], expected: &[(VIRTUAL_KEY, u16, KEYBD_EVENT_FLAGS)]) {
     assert_eq!(inputs.len(), expected.len() * 2);
-    for (pair, (key, scan, flags)) in inputs.as_chunks::<2>().0.iter().zip(expected) {
+    for (pair, &(key, scan, flags)) in inputs.as_chunks::<2>().0.iter().zip(expected) {
         for (input, flags) in pair.iter().zip([flags, flags | KEYEVENTF_KEYUP]) {
             assert_eq!(input.r#type, INPUT_KEYBOARD);
             // SAFETY: The keyboard discriminator above identifies the initialized union field.
@@ -71,11 +95,6 @@ fn builds_marked_backspace_and_unicode_pairs_in_order() {
             assert_eq!(event.time, 0);
         }
     }
-    assert!(build_inputs(0, "").unwrap().is_empty());
-    assert!(matches!(
-        build_inputs(usize::MAX, "a"),
-        Err(PlatformError::OutputTooLarge)
-    ));
 }
 
 #[test]
