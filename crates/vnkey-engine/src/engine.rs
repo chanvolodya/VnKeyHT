@@ -147,6 +147,9 @@ impl Engine {
 
     /// Remove one visible character and keep composing the remaining letters.
     pub fn process_backspace(&mut self) -> KeyOutput {
+        let remove_tone = self.tone.is_some()
+            && tone::position(&self.letters, self.config.tone_style)
+                == self.letters.len().checked_sub(1);
         if self.letters.pop().is_none() {
             return KeyOutput::default();
         }
@@ -156,13 +159,13 @@ impl Engine {
         }
 
         self.last_edit = None;
-        let has_vowel = !syllable::vowels(&self.letters).is_empty();
-        if !has_vowel {
+        let keep_tone = !remove_tone && !syllable::vowels(&self.letters).is_empty();
+        if !keep_tone {
             self.tone = None;
         }
         self.raw.retain(|entry| match entry.owner {
             Owner::Letter(index) => index < self.letters.len(),
-            Owner::Tone => has_vowel,
+            Owner::Tone => keep_tone,
         });
         self.update_display(None)
     }
@@ -278,18 +281,24 @@ impl Engine {
                     chars::lower(self.letters[first]),
                     chars::lower(self.letters[second]),
                 );
-                if matches!(pair, ('u', 'o' | 'ơ') | ('ư', 'o'))
-                    && (self.config.free_marking || second == last)
-                    && !self.standalone_w_at(first)
-                {
-                    let edit = match pair {
-                        ('u', 'ơ') => self.try_shape(first, 'ư', None),
-                        ('ư', 'o') => self.try_shape(second, 'ơ', None),
-                        _ => self.try_shape(first, 'ư', Some((second, 'ơ'))),
-                    };
-                    if let Some(change) = edit {
-                        return Some(change);
+                if (!self.config.free_marking && second != last) || self.standalone_w_at(first) {
+                    continue;
+                }
+                let edit = match pair {
+                    ('u', 'o') => self.try_shape(first, 'ư', Some((second, 'ơ'))),
+                    ('u', 'ơ') => self.try_shape(first, 'ư', None),
+                    ('ư', 'o') => self.try_shape(second, 'ơ', None),
+                    // In Telex, uwo already renders ươ. Accept an explicit w after that o.
+                    ('ư', 'ơ')
+                        if self.is_telex()
+                            && matches!(self.raw.last(), Some(RawKey { ch: 'o' | 'O', owner: Owner::Letter(index) }) if *index == second) =>
+                    {
+                        self.try_shape(second, 'ơ', None)
                     }
+                    _ => continue,
+                };
+                if let Some(change) = edit {
+                    return Some(change);
                 }
             }
         }
