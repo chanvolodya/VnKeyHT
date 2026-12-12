@@ -28,7 +28,7 @@ jobs:
       RUST_TARGET: ${{ matrix.target }}
       ASSET_SUFFIX: ${{ matrix.asset }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Set up Rust stable
         run: |
           rustup toolchain install stable --profile minimal
@@ -70,7 +70,7 @@ jobs:
           cp README.md LICENSE-MIT LICENSE-APACHE "$stage/"
           cp -R docs/HUONG_DAN_SU_DUNG.md docs/images "$stage/docs/"
           ditto -c -k --sequesterRsrc "$stage" "dist/VnKeyHT-$GITHUB_REF_NAME-$ASSET_SUFFIX.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.asset }}
           path: dist/*.zip
@@ -83,7 +83,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: dist
           merge-multiple: true

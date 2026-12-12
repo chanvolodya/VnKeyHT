@@ -1,6 +1,6 @@
 # Lịch sử thay đổi
 
-## Chưa phát hành
+## 0.1.0 — 2026-12-13
 
 - Chuẩn bị bản phát hành đầu tiên cho Windows x64, macOS Apple silicon và macOS Intel.
 - Hỗ trợ Telex, Telex đơn giản, VNI và VIQR, với tùy chọn vị trí dấu thanh, bỏ dấu tự do và khôi phục từ.
@@ -8,3 +8,4 @@
 - Chuyển giữa Unicode dựng sẵn, Unicode tổ hợp, TCVN3 (ABC), VNI-Windows và VIQR. Hỗ trợ bỏ dấu và đổi kiểu chữ.
 - Bổ sung biểu tượng khay, giao diện sáng tối, thống kê và tùy chọn khởi động khi đăng nhập. Windows hỗ trợ nhớ chế độ gõ và loại trừ theo ứng dụng.
 - Thêm tài liệu sử dụng tiếng Việt, mẫu issue và quy trình CI, đóng gói tự động.
+- Gõ tiếng Việt ngay trong các ô nhập của cửa sổ VnKeyHT; mở lại `vnkey.exe` đưa cửa sổ đang chạy lên phía trước.
