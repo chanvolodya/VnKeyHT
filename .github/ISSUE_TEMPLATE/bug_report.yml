@@ -1,0 +1,31 @@
+name: Báo lỗi
+description: Báo vấn đề khi gõ, chuyển mã hoặc sử dụng VnKeyHT.
+title: '[Lỗi] '
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Môi trường
+      description: Ghi phiên bản VnKeyHT (trang Giới thiệu), hệ điều hành, bố cục bàn phím và ứng dụng gặp lỗi.
+      placeholder: VnKeyHT 0.1.0, Windows 11, US, Word
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      description: Ghi kiểu gõ, tùy chọn có liên quan và chuỗi phím hoặc văn bản mẫu.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Kết quả thực tế và mong đợi
+      description: Ghi hai kết quả để có thể đối chiếu.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Ảnh và thông báo lỗi
+      description: Đính kèm nếu có. Che dữ liệu cá nhân, mật khẩu và nội dung công việc.

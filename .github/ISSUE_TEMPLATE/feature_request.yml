@@ -1,0 +1,23 @@
+name: Đề xuất tính năng
+description: Góp ý tính năng hoặc đề xuất cải thiện thao tác.
+title: '[Tính năng] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Nhu cầu
+      description: Bạn đang làm việc gì và vướng ở bước nào?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Hành vi mong muốn
+      description: Mô tả thao tác và kết quả bạn mong đợi. Cho ví dụ nếu có.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Thông tin bổ sung
+      description: Ghi hệ điều hành, ứng dụng liên quan hoặc cách bạn đang dùng.

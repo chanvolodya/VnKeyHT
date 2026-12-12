@@ -1,0 +1,10 @@
+# Lịch sử thay đổi
+
+## Chưa phát hành
+
+- Chuẩn bị bản phát hành đầu tiên cho Windows x64, macOS Apple silicon và macOS Intel.
+- Hỗ trợ Telex, Telex đơn giản, VNI và VIQR, với tùy chọn vị trí dấu thanh, bỏ dấu tự do và khôi phục từ.
+- Thêm Quick Telex, gõ tắt có nhập và xuất định dạng UniKey, cùng tùy chọn viết hoa đầu câu.
+- Chuyển giữa Unicode dựng sẵn, Unicode tổ hợp, TCVN3 (ABC), VNI-Windows và VIQR. Hỗ trợ bỏ dấu và đổi kiểu chữ.
+- Bổ sung biểu tượng khay, giao diện sáng tối, thống kê và tùy chọn khởi động khi đăng nhập. Windows hỗ trợ nhớ chế độ gõ và loại trừ theo ứng dụng.
+- Thêm tài liệu sử dụng tiếng Việt, mẫu issue và quy trình CI, đóng gói tự động.

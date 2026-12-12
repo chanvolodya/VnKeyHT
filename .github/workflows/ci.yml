@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Quality (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Lint workspace
+        if: runner.os != 'Linux'
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test workspace
+        if: runner.os != 'Linux'
+        run: cargo test --locked --workspace
+      - name: Lint engine and platform
+        if: runner.os == 'Linux'
+        run: cargo clippy --locked -p vnkey-engine -p vnkey-platform --all-targets -- -D warnings
+      - name: Test engine and platform
+        if: runner.os == 'Linux'
+        run: cargo test --locked -p vnkey-engine -p vnkey-platform

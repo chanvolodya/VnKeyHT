@@ -1,0 +1,106 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: windows-x64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: macos-arm64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: macos-x64
+    env:
+      RUST_TARGET: ${{ matrix.target }}
+      ASSET_SUFFIX: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+      - name: Build release
+        run: cargo build --locked --release -p vnkey --target ${{ matrix.target }}
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $stage = 'release-stage'
+          New-Item -ItemType Directory -Path "$stage/docs", 'dist' | Out-Null
+          Copy-Item "target/$env:RUST_TARGET/release/vnkey.exe", 'README.md', 'LICENSE-MIT', 'LICENSE-APACHE' -Destination $stage
+          Copy-Item 'docs/HUONG_DAN_SU_DUNG.md' -Destination "$stage/docs"
+          Copy-Item 'docs/images' -Recurse -Destination "$stage/docs"
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/VnKeyHT-$env:GITHUB_REF_NAME-$env:ASSET_SUFFIX.zip"
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          stage=release-stage
+          app="$stage/VnKeyHT.app"
+          mkdir -p "$app/Contents/MacOS" "$stage/docs" dist
+          install -m 755 "target/$RUST_TARGET/release/vnkey" "$app/Contents/MacOS/vnkey"
+          version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
+          /usr/libexec/PlistBuddy \
+            -c "Add :CFBundleExecutable string vnkey" \
+            -c "Add :CFBundleIdentifier string io.VnKeyHT.VnKeyHT" \
+            -c "Add :CFBundleInfoDictionaryVersion string 6.0" \
+            -c "Add :CFBundleName string VnKeyHT" \
+            -c "Add :CFBundlePackageType string APPL" \
+            -c "Add :CFBundleShortVersionString string $version" \
+            -c "Add :CFBundleVersion string $version" \
+            "$app/Contents/Info.plist"
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          cp README.md LICENSE-MIT LICENSE-APACHE "$stage/"
+          cp -R docs/HUONG_DAN_SU_DUNG.md docs/images "$stage/docs/"
+          ditto -c -k --sequesterRsrc "$stage" "dist/VnKeyHT-$GITHUB_REF_NAME-$ASSET_SUFFIX.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          packages=()
+          for suffix in windows-x64 macos-arm64 macos-x64; do
+            package="dist/VnKeyHT-$GITHUB_REF_NAME-$suffix.zip"
+            test -s "$package"
+            packages+=("$package")
+          done
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${packages[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${packages[@]}" --verify-tag --generate-notes
+          fi
