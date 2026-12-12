@@ -40,6 +40,7 @@ fn run() -> Result<()> {
     #[cfg(not(windows))]
     let guard = files.instance_lock()?;
     let Some(_instance) = guard else {
+        vnkey_platform::activate_existing_instance();
         return Ok(());
     };
 

@@ -7,7 +7,7 @@ use std::{
     time::Instant,
 };
 
-use vnkey_engine::{CompletedWord, Engine, KeyOutput, MacroTable};
+use vnkey_engine::{CompletedWord, Engine, EngineConfig, KeyOutput, MacroTable};
 use vnkey_platform::{KeyEvent, KeyEventKind};
 
 use crate::config::{normalize_app, Config, Totals};
@@ -89,6 +89,17 @@ impl AppState {
 
     pub fn enabled(&self) -> bool {
         self.enabled.load(Ordering::Acquire)
+    }
+
+    /// Return the global mode used by the settings window.
+    pub(crate) fn global_enabled(&self) -> bool {
+        self.modes.read().expect("mode lock poisoned").global
+    }
+
+    /// Read the engine configuration and macro table from the same settings snapshot.
+    pub(crate) fn engine_settings(&self) -> (EngineConfig, Arc<MacroTable>) {
+        let settings = self.settings.read().expect("settings lock poisoned");
+        (settings.config.engine.clone(), Arc::clone(&settings.macros))
     }
 
     fn set_effective_mode(&self, enabled: bool) -> bool {
@@ -280,9 +291,9 @@ pub(crate) fn decide(state: &AppState, composer: &mut Composer, event: KeyEvent)
 
     if app_changed || settings_changed {
         let app = event.app_id.as_deref().map(normalize_app);
-        let excluded = app
-            .as_ref()
-            .is_some_and(|app| composer.settings.config.excluded_apps.contains(app));
+        let excluded = app.as_ref().is_some_and(|app| {
+            is_own_app(app) || composer.settings.config.excluded_apps.contains(app)
+        });
         if app_changed || excluded != composer.excluded {
             composer.reset();
         }

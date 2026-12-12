@@ -22,6 +22,13 @@ impl Event {
             ctx.request_repaint();
         }
     }
+
+    fn open_from_tray(sender: &Sender<Self>, ctx: &egui::Context) {
+        // A hidden Windows viewport may not run update() until shown natively.
+        #[cfg(windows)]
+        vnkey_platform::activate_current_instance();
+        Self::Open.send(sender, ctx);
+    }
 }
 
 pub(crate) struct Tray {
@@ -88,7 +95,7 @@ impl Tray {
             let command = if event.id == toggle_id {
                 Event::Toggle
             } else if event.id == open_id {
-                Event::Open
+                return Event::open_from_tray(&menu_sender, &menu_ctx);
             } else if event.id == exit_id {
                 Event::Exit
             } else if let Some((_, method)) = method_ids.iter().find(|(id, _)| *id == event.id) {
@@ -106,7 +113,7 @@ impl Tray {
             if !cfg!(target_os = "macos")
                 && matches!(event, TrayIconEvent::Click { id, button: MouseButton::Left, button_state: MouseButtonState::Up, .. } if id == icon_id)
             {
-                Event::Open.send(&sender, &ctx);
+                Event::open_from_tray(&sender, &ctx);
             }
         }));
         let mut tray = Self {

@@ -1,3 +1,4 @@
+mod input;
 mod pages;
 mod style;
 
@@ -18,6 +19,7 @@ use crate::{
 };
 
 use self::{
+    input::GuiInput,
     pages::{Conversion, MacroEditor},
     style::{Palette, SIDEBAR_WIDTH},
 };
@@ -57,6 +59,7 @@ impl Page {
 
 pub(crate) struct SettingsWindow {
     state: Arc<AppState>,
+    input: GuiInput,
     files: ConfigFiles,
     tray: Tray,
     events: mpsc::Receiver<Event>,
@@ -83,6 +86,7 @@ impl SettingsWindow {
         start_hidden: bool,
     ) -> Result<Self> {
         let saved_config = state.config_to_save();
+        let input = GuiInput::new(&state);
         style::load_fonts(&cc.egui_ctx);
         style::apply(&cc.egui_ctx, saved_config.theme);
         let tray = Tray::new(
@@ -93,6 +97,7 @@ impl SettingsWindow {
         )?;
         Ok(Self {
             state,
+            input,
             files,
             tray,
             events,
@@ -135,6 +140,23 @@ impl SettingsWindow {
     fn save_with_notice(&mut self) {
         let result = self.save_config();
         self.show_result(result, None);
+    }
+
+    fn show_tray_hint(&mut self, frame: &eframe::Frame) {
+        let mut config = self.state.config();
+        if config.mark_tray_hint_shown() {
+            self.state.set_config(config);
+            rfd::MessageDialog::new()
+                .set_parent(frame)
+                .set_title("VnKeyHT vẫn đang chạy")
+                .set_level(rfd::MessageLevel::Info)
+                .set_description(
+                    "VnKeyHT vẫn chạy dưới khay hệ thống. Bấm biểu tượng V để mở lại, \
+                     chọn Thoát trong menu khay để tắt hẳn.",
+                )
+                .show();
+            self.save_with_notice();
+        }
     }
 
     fn handle_events(&mut self, ctx: &egui::Context) {
@@ -309,7 +331,11 @@ impl SettingsWindow {
 }
 
 impl eframe::App for SettingsWindow {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.input.rewrite(&self.state, ctx, raw_input);
+    }
+
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         #[cfg(target_os = "linux")]
         {
             for _ in 0..24 {
@@ -326,6 +352,7 @@ impl eframe::App for SettingsWindow {
         }
         if ctx.input(|input| input.viewport().close_requested()) {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.show_tray_hint(frame);
             ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         }
         if self.start_hidden {

@@ -443,7 +443,7 @@ pub fn foreground_app() -> Option<String> {
     process_name(pid)
 }
 
-fn process_name(pid: u32) -> Option<String> {
+pub(crate) fn process_name(pid: u32) -> Option<String> {
     if pid == 0 {
         return None;
     }

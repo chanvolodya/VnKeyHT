@@ -22,7 +22,13 @@ mod native;
 mod single_instance;
 
 #[cfg(windows)]
-pub use single_instance::InstanceGuard;
+pub use single_instance::{activate_current_instance, activate_existing_instance, InstanceGuard};
+
+/// Show the existing instance's settings window. Currently supported only on Windows.
+#[cfg(not(windows))]
+pub fn activate_existing_instance() -> bool {
+    false
+}
 
 pub use native::{foreground_app, send_output};
 

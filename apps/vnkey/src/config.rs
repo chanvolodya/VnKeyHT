@@ -35,6 +35,7 @@ pub(crate) struct Config {
     pub app_modes: HashMap<String, bool>,
     pub theme: Theme,
     pub totals: Totals,
+    pub tray_hint_shown: bool,
 }
 
 impl Default for Config {
@@ -47,7 +48,14 @@ impl Default for Config {
             app_modes: HashMap::new(),
             theme: Theme::System,
             totals: Totals::default(),
+            tray_hint_shown: false,
         }
+    }
+}
+
+impl Config {
+    pub fn mark_tray_hint_shown(&mut self) -> bool {
+        !std::mem::replace(&mut self.tray_hint_shown, true)
     }
 }
 
@@ -173,6 +181,22 @@ pub(crate) fn atomic_write(path: &Path, text: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tray_hint_is_shown_once_and_survives_reloading() {
+        for (source, show_first_hint) in [
+            ("", true),
+            ("tray_hint_shown = false", true),
+            ("tray_hint_shown = true", false),
+        ] {
+            let mut config: Config = toml::from_str(source).unwrap();
+            assert_eq!(config.mark_tray_hint_shown(), show_first_hint, "{source}");
+            assert!(!config.mark_tray_hint_shown());
+
+            let mut reloaded: Config = toml::from_str(&toml::to_string(&config).unwrap()).unwrap();
+            assert!(!reloaded.mark_tray_hint_shown());
+        }
+    }
 
     #[test]
     fn partial_configuration_keeps_defaults() {
