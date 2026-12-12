@@ -5,6 +5,8 @@ use egui::{
 
 use crate::config;
 
+use super::Page;
+
 pub(super) const ACCENT: Color32 = Color32::from_rgb(47, 111, 237);
 pub(super) const SIDEBAR_WIDTH: f32 = 172.0;
 
@@ -139,12 +141,12 @@ pub(super) fn apply(ctx: &egui::Context, theme: config::Theme) {
 pub(super) fn nav_button(
     ui: &mut Ui,
     palette: Palette,
-    icon: &str,
-    label: &str,
+    page: Page,
     selected: bool,
 ) -> egui::Response {
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 37.0), Sense::click());
+    let label = page.label();
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label)
     });
@@ -157,16 +159,68 @@ pub(super) fn nav_button(
     } else {
         ui.visuals().text_color()
     };
-    for (offset, content, color) in [(12.0, icon, palette.selection_text), (39.0, label, text)] {
-        ui.painter().text(
-            egui::pos2(rect.left() + offset, rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            content,
-            FontId::proportional(14.0),
-            color,
-        );
-    }
+    let icon_origin = egui::pos2(rect.left() + 12.0, rect.center().y - 8.0);
+    let icon_color = if active {
+        palette.selection_text
+    } else {
+        palette.muted
+    };
+    paint_nav_icon(ui.painter(), icon_origin, page, icon_color);
+    ui.painter().text(
+        egui::pos2(rect.left() + 39.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        label,
+        FontId::proportional(14.0),
+        text,
+    );
     response
+}
+
+fn paint_nav_icon(painter: &egui::Painter, origin: egui::Pos2, page: Page, color: Color32) {
+    let point = |x, y| origin + egui::vec2(x, y);
+    let stroke = Stroke::new(1.5_f32, color);
+    let line = |x1, y1, x2, y2| painter.line_segment([point(x1, y1), point(x2, y2)], stroke);
+    match page {
+        Page::General => {
+            for y in [4.0, 8.0, 12.0] {
+                line(2.0, y, 14.0, y);
+            }
+        }
+        Page::Macros => {
+            line(3.0, 3.0, 3.0, 10.0);
+            line(3.0, 10.0, 13.0, 10.0);
+            line(10.0, 7.0, 13.0, 10.0);
+            line(10.0, 13.0, 13.0, 10.0);
+        }
+        Page::Convert => {
+            line(2.0, 5.0, 14.0, 5.0);
+            line(11.0, 2.0, 14.0, 5.0);
+            line(14.0, 5.0, 11.0, 8.0);
+            line(2.0, 11.0, 14.0, 11.0);
+            line(5.0, 8.0, 2.0, 11.0);
+            line(2.0, 11.0, 5.0, 14.0);
+        }
+        Page::Apps => {
+            for (x, y) in [(2.0, 2.0), (9.0, 2.0), (2.0, 9.0), (9.0, 9.0)] {
+                let tile = egui::Rect::from_min_size(point(x, y), egui::vec2(5.0, 5.0));
+                painter.rect_stroke(tile, 1, stroke, egui::StrokeKind::Inside);
+            }
+        }
+        Page::Stats => {
+            for (x, height) in [(2.0, 5.0), (7.0, 8.0), (12.0, 12.0)] {
+                painter.rect_filled(
+                    egui::Rect::from_min_size(point(x, 14.0 - height), egui::vec2(2.0, height)),
+                    0,
+                    color,
+                );
+            }
+        }
+        Page::About => {
+            painter.circle_stroke(point(8.0, 8.0), 6.0, stroke);
+            painter.circle_filled(point(8.0, 5.0), 0.8, color);
+            line(8.0, 8.0, 8.0, 11.0);
+        }
+    }
 }
 
 pub(super) fn switch(ui: &mut Ui, label: &str, enabled: &mut bool, large: bool) -> egui::Response {

@@ -3,7 +3,7 @@ mod style;
 
 use std::{
     sync::{mpsc, Arc},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::{Context, Result};
@@ -34,14 +34,25 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [(Self, &'static str, &'static str); 6] = [
-        (Self::General, "≡", "Chung"),
-        (Self::Macros, "↳", "Gõ tắt"),
-        (Self::Convert, "⇄", "Chuyển mã"),
-        (Self::Apps, "⊞", "Ứng dụng"),
-        (Self::Stats, "▥", "Thống kê"),
-        (Self::About, "ⓘ", "Giới thiệu"),
+    const ALL: [Self; 6] = [
+        Self::General,
+        Self::Macros,
+        Self::Convert,
+        Self::Apps,
+        Self::Stats,
+        Self::About,
     ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::General => "Chung",
+            Self::Macros => "Gõ tắt",
+            Self::Convert => "Chuyển mã",
+            Self::Apps => "Ứng dụng",
+            Self::Stats => "Thống kê",
+            Self::About => "Giới thiệu",
+        }
+    }
 }
 
 pub(crate) struct SettingsWindow {
@@ -59,7 +70,6 @@ pub(crate) struct SettingsWindow {
     quitting: bool,
     start_hidden: bool,
     first_frame: bool,
-    next_save: Instant,
     saved_config: Config,
 }
 
@@ -97,7 +107,6 @@ impl SettingsWindow {
             hook_error: None,
             quitting: false,
             first_frame: true,
-            next_save: Instant::now() + Duration::from_secs(30),
         })
     }
 
@@ -163,7 +172,12 @@ impl SettingsWindow {
                         ctx.send_viewport_cmd(ViewportCommand::Focus);
                     }
                 },
-                Event::ModeChanged => sync_tray = true,
+                Event::ModeChanged { toggled } => {
+                    sync_tray = true;
+                    if toggled {
+                        self.save_with_notice();
+                    }
+                }
                 Event::HookError(error) => {
                     self.hook_error = Some(error);
                     self.start_hidden = false;
@@ -189,12 +203,7 @@ impl SettingsWindow {
         let was_enabled = self.state.enabled();
 
         let palette = Palette::from_ui(ui);
-        let (_, _, label) = Page::ALL
-            .iter()
-            .find(|(page, _, _)| *page == self.page)
-            .copied()
-            .unwrap_or(Page::ALL[0]);
-        ui.label(RichText::new(label).size(30.0).strong());
+        ui.label(RichText::new(self.page.label()).size(30.0).strong());
         ui.add_space(4.0);
 
         if let Some(error) = &self.hook_error {
@@ -275,8 +284,8 @@ impl SettingsWindow {
                     ui.label(RichText::new("VnKeyHT").size(18.0).strong());
                 });
                 ui.add_space(20.0);
-                for (page, icon, label) in Page::ALL {
-                    if style::nav_button(ui, palette, icon, label, self.page == page).clicked() {
+                for page in Page::ALL {
+                    if style::nav_button(ui, palette, page, self.page == page).clicked() {
                         self.page = page;
                         self.notice = None;
                     }
@@ -328,13 +337,6 @@ impl eframe::App for SettingsWindow {
             }
         }
         self.first_frame = false;
-        let now = Instant::now();
-        if now >= self.next_save {
-            self.save_with_notice();
-            self.next_save = now + Duration::from_secs(30);
-        }
-        ctx.request_repaint_after(self.next_save.saturating_duration_since(now));
-
         self.sidebar(ctx);
         let palette = Palette::for_theme(ctx.theme());
         egui::CentralPanel::default()

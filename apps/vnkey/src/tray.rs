@@ -12,7 +12,7 @@ pub(crate) enum Event {
     Method(InputMethod),
     Open,
     Exit,
-    ModeChanged,
+    ModeChanged { toggled: bool },
     HookError(String),
 }
 
@@ -143,25 +143,45 @@ fn tooltip(enabled: bool) -> &'static str {
 
 fn mode_icon(enabled: bool) -> Result<Icon> {
     const SIZE: u32 = 32;
-    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    Ok(Icon::from_rgba(mode_icon_rgba(enabled, SIZE), SIZE, SIZE)?)
+}
+
+pub(crate) fn window_icon() -> egui::IconData {
+    const SIZE: u32 = 64;
+    egui::IconData {
+        rgba: mode_icon_rgba(true, SIZE),
+        width: SIZE,
+        height: SIZE,
+    }
+}
+
+fn mode_icon_rgba(enabled: bool, size: u32) -> Vec<u8> {
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     let background = if enabled {
         [47, 111, 237, 255]
     } else {
         [94, 105, 124, 255]
     };
-    for y in 0..SIZE as i32 {
-        for x in 0..SIZE as i32 {
-            let dx = x - x.clamp(7, 24);
-            let dy = y - y.clamp(7, 24);
+    // Sample both icon sizes in the same 32 × 32 design coordinates.
+    let scale = 32.0 / size as f32;
+    for row in 0..size {
+        let y = (row as f32 + 0.5) * scale - 0.5;
+        for column in 0..size {
+            let x = (column as f32 + 0.5) * scale - 0.5;
+            let dx = x - x.clamp(7.0, 24.0);
+            let dy = y - y.clamp(7.0, 24.0);
             let letter = if enabled {
-                (8..24).contains(&y)
-                    && ((2 * x - (16 + y)).abs() <= 3 || (2 * x - (46 - y)).abs() <= 3)
+                // The strokes start seven pixels from the center and meet at y = 24.
+                let stroke_offset = 7.0 * (24.0 - y) / 16.0;
+                (8.0..24.0).contains(&y) && ((x - 16.0).abs() - stroke_offset).abs() <= 1.5
             } else {
-                (9..13).contains(&x) && (8..24).contains(&y)
-                    || (9..23).contains(&x)
-                        && ((8..11).contains(&y) || (14..17).contains(&y) || (21..24).contains(&y))
+                (9.0..13.0).contains(&x) && (8.0..24.0).contains(&y)
+                    || (9.0..23.0).contains(&x)
+                        && ((8.0..11.0).contains(&y)
+                            || (14.0..17.0).contains(&y)
+                            || (21.0..24.0).contains(&y))
             };
-            let pixel = if dx * dx + dy * dy > 49 {
+            let pixel = if dx * dx + dy * dy > 49.0 {
                 [0; 4]
             } else if letter {
                 [255; 4]
@@ -171,5 +191,54 @@ fn mode_icon(enabled: bool) -> Result<Icon> {
             rgba.extend_from_slice(&pixel);
         }
     }
-    Ok(Icon::from_rgba(rgba, SIZE, SIZE)?)
+    rgba
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mode_icon_rgba;
+
+    #[test]
+    fn mode_icons_have_v_and_e_shapes_at_both_sizes() {
+        let vietnamese_pixels = [
+            (9, 8, true),
+            (16, 8, false),
+            (23, 8, true),
+            (9, 23, false),
+            (16, 23, true),
+            (23, 23, false),
+        ];
+        let english_pixels = [
+            (10, 8, true),
+            (10, 12, true),
+            (10, 18, true),
+            (10, 23, true),
+            (21, 8, true),
+            (21, 12, false),
+            (21, 15, true),
+            (21, 18, false),
+            (21, 23, true),
+        ];
+
+        for size in [32, 64] {
+            let scale = size as usize / 32;
+            for (enabled, background, pixels) in [
+                (true, [47, 111, 237, 255], vietnamese_pixels.as_slice()),
+                (false, [94, 105, 124, 255], english_pixels.as_slice()),
+            ] {
+                let rgba = mode_icon_rgba(enabled, size);
+                for &(x, y, is_letter) in pixels {
+                    let column = x * scale + scale / 2;
+                    let row = y * scale + scale / 2;
+                    let offset = (row * size as usize + column) * 4;
+                    let expected = if is_letter { [255; 4] } else { background };
+                    assert_eq!(
+                        rgba[offset..offset + 4],
+                        expected,
+                        "size {size}, enabled {enabled}, design pixel ({x}, {y})"
+                    );
+                }
+            }
+        }
+    }
 }

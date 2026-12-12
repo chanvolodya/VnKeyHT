@@ -48,7 +48,8 @@ fn run() -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([760.0, 520.0])
-            .with_min_inner_size([640.0, 420.0]),
+            .with_min_inner_size([640.0, 420.0])
+            .with_icon(tray::window_icon()),
         ..Default::default()
     };
     eframe::run_native(
@@ -82,8 +83,11 @@ fn start_hook(state: Arc<AppState>, sender: mpsc::Sender<Event>, ctx: egui::Cont
         let repaint = ctx.clone();
         let result = backend.run(Box::new(move |key| {
             let decision = decide(&state, &mut composer, key);
-            if decision.mode_changed {
-                Event::ModeChanged.send(&changes, &repaint);
+            if decision.mode_changed || decision.mode_toggled {
+                Event::ModeChanged {
+                    toggled: decision.mode_toggled,
+                }
+                .send(&changes, &repaint);
             }
             if let Some(output) = decision.output {
                 match send_output(output.backspaces, &output.insert) {

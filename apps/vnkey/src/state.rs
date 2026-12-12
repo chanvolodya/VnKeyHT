@@ -230,6 +230,7 @@ pub(crate) struct Decision {
     pub output: Option<KeyOutput>,
     pub word: Option<CompletedWord>,
     pub mode_changed: bool,
+    pub mode_toggled: bool,
 }
 
 pub(crate) fn decide(state: &AppState, composer: &mut Composer, event: KeyEvent) -> Decision {
@@ -269,6 +270,7 @@ pub(crate) fn decide(state: &AppState, composer: &mut Composer, event: KeyEvent)
             }
         }
         let enabled = if hotkey {
+            decision.mode_toggled = true;
             modes.toggle()
         } else {
             modes.current()
@@ -368,6 +370,35 @@ mod tests {
         }
         assert!(!state.config_to_save().app_modes["editor.exe"]);
         assert!(state.config_to_save().enabled);
+    }
+
+    #[test]
+    fn hotkey_reports_a_saved_mode_change_even_if_effective_mode_stays_the_same() {
+        let config = Config {
+            remember_per_app: true,
+            app_modes: HashMap::from([("reader.exe".into(), false)]),
+            ..Config::default()
+        };
+        let state = AppState::new(config, MacroTable::new());
+        let mut composer = Composer::new(&state);
+
+        let toggle = decide(
+            &state,
+            &mut composer,
+            event("reader.exe", KeyEventKind::Hotkey),
+        );
+        assert!(toggle.mode_toggled);
+        assert!(!toggle.mode_changed);
+        assert!(state.config_to_save().app_modes["reader.exe"]);
+
+        let before = state.config_to_save();
+        let focus_change = decide(
+            &state,
+            &mut composer,
+            event("editor.exe", KeyEventKind::ContextReset),
+        );
+        assert!(!focus_change.mode_toggled);
+        assert_eq!(state.config_to_save(), before);
     }
 
     #[test]
