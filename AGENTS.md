@@ -46,6 +46,9 @@ cargo test --workspace
 ```
 
 Trên Windows dùng toolchain `stable-x86_64-pc-windows-gnu` (máy dev không có MSVC).
+Crate `windows` cần `dlltool`: đặt `RUSTFLAGS=-Cdlltool=<đường dẫn dlltool.exe của MinGW-w64>` và **không** đưa
+`gcc` của MinGW ngoài vào PATH (để Rust dùng linker/CRT self-contained; trộn CRT gây crash lúc khởi động trong winit).
+Trên máy Lead: `. .agentlogs/env.sh`. CI (GitHub Actions) dùng MSVC nên không cần bước này.
 Nếu một crate chỉ build được trên OS khác, dùng `#[cfg(target_os = "...")]` để workspace
 vẫn build + test được trên Windows.
 
