@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::{
     chars,
     keymap::{self, Mark},
@@ -15,10 +17,17 @@ pub struct KeyOutput {
     pub insert: String,
 }
 
+/// A word completed by the latest character, before native output is applied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompletedWord {
+    /// Characters saved by a macro compared with the number of keys in its shortcut.
+    pub macro_savings: usize,
+}
+
 /// Stateful composer for a single stream of keystrokes.
 pub struct Engine {
     config: EngineConfig,
-    macros: MacroTable,
+    macros: Arc<MacroTable>,
     sentence: Sentence,
     capitalize_word: bool,
     raw: Vec<RawKey>,
@@ -28,6 +37,7 @@ pub struct Engine {
     literal_keys: u128,
     display: String,
     scratch: String,
+    completed_word: Option<CompletedWord>,
 }
 
 struct RawKey {
@@ -78,7 +88,7 @@ impl Engine {
     pub fn new(config: EngineConfig) -> Self {
         Self {
             config,
-            macros: MacroTable::new(),
+            macros: Arc::new(MacroTable::new()),
             sentence: Sentence::Start,
             capitalize_word: false,
             raw: Vec::new(),
@@ -88,6 +98,7 @@ impl Engine {
             literal_keys: 0,
             display: String::new(),
             scratch: String::new(),
+            completed_word: None,
         }
     }
 
@@ -104,11 +115,17 @@ impl Engine {
 
     /// Replace the table used to expand shortcuts at word boundaries.
     pub fn set_macros(&mut self, macros: MacroTable) {
+        self.set_shared_macros(Arc::new(macros));
+    }
+
+    /// Replace the shortcut table using an immutable shared snapshot.
+    pub fn set_shared_macros(&mut self, macros: Arc<MacroTable>) {
         self.macros = macros;
     }
 
     /// Process one platform-translated character, including its case.
     pub fn process_char(&mut self, ch: char) -> KeyOutput {
+        self.completed_word = None;
         let alphabetic = ch.is_alphabetic();
         let inserts_letter = self.config.method == InputMethod::Telex && matches!(ch, '[' | ']');
         if self.sentence != Sentence::Body
@@ -189,6 +206,7 @@ impl Engine {
 
     /// Remove one visible character and keep composing the remaining letters.
     pub fn process_backspace(&mut self) -> KeyOutput {
+        self.completed_word = None;
         let remove_tone = self.tone.is_some()
             && tone::position(&self.letters, self.config.tone_style)
                 == self.letters.len().checked_sub(1);
@@ -218,6 +236,7 @@ impl Engine {
 
     /// Forget the current composition when the caret or input context changes.
     pub fn reset(&mut self) {
+        self.completed_word = None;
         self.raw.clear();
         self.letters.clear();
         self.tone = None;
@@ -236,6 +255,11 @@ impl Engine {
     /// Return the visible, uncommitted word.
     pub fn current_word(&self) -> &str {
         &self.display
+    }
+
+    /// Return word and macro statistics from the most recent input operation.
+    pub fn completed_word(&self) -> Option<CompletedWord> {
+        self.completed_word
     }
 
     fn is_telex(&self) -> bool {
@@ -451,7 +475,16 @@ impl Engine {
     }
 
     fn finish_word(&mut self, boundary: char) -> KeyOutput {
+        let has_word = !self.display.is_empty();
+        let mut macro_savings = 0;
         let output = if let Some(mut insert) = self.macro_replacement() {
+            let shortcut_len = self.raw.len()
+                + self
+                    .raw
+                    .iter()
+                    .filter(|entry| entry.escaped.is_some())
+                    .count();
+            macro_savings = insert.chars().count().saturating_sub(shortcut_len);
             insert.push(boundary);
             KeyOutput {
                 handled: true,
@@ -488,6 +521,7 @@ impl Engine {
             self.sentence = Sentence::Body;
         }
         self.reset();
+        self.completed_word = has_word.then_some(CompletedWord { macro_savings });
         output
     }
 

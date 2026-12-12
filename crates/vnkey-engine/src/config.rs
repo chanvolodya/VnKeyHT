@@ -25,6 +25,7 @@ pub enum ToneStyle {
 /// Settings used when processing keystrokes.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct EngineConfig {
     /// Keystroke convention.
     pub method: InputMethod,

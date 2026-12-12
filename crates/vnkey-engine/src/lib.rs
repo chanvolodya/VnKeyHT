@@ -13,5 +13,5 @@ mod tone;
 
 pub use config::{EngineConfig, InputMethod, ToneStyle};
 pub use convert::{change_case, convert, remove_diacritics, CaseMode, Charset, ConvertError};
-pub use engine::{Engine, KeyOutput};
+pub use engine::{CompletedWord, Engine, KeyOutput};
 pub use macros::{MacroError, MacroTable};

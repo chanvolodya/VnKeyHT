@@ -18,6 +18,12 @@
 )]
 mod native;
 
+#[cfg(windows)]
+mod single_instance;
+
+#[cfg(windows)]
+pub use single_instance::InstanceGuard;
+
 pub use native::{foreground_app, send_output};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]

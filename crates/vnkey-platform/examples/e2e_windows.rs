@@ -47,29 +47,32 @@ mod win {
     ];
 
     pub fn run() {
-        thread::spawn(|| {
-            let mut engine = Engine::new(EngineConfig::default());
-            let result = default_backend().run(Box::new(move |event| {
-                let output = match event.kind {
-                    KeyEventKind::Char(ch) => engine.process_char(ch),
-                    KeyEventKind::Backspace => engine.process_backspace(),
-                    _ => {
-                        engine.reset();
+        let external = std::env::var_os("VNKEY_E2E_EXTERNAL").is_some();
+        if !external {
+            thread::spawn(|| {
+                let mut engine = Engine::new(EngineConfig::default());
+                let result = default_backend().run(Box::new(move |event| {
+                    let output = match event.kind {
+                        KeyEventKind::Char(ch) => engine.process_char(ch),
+                        KeyEventKind::Backspace => engine.process_backspace(),
+                        _ => {
+                            engine.reset();
+                            return KeyAction::Pass;
+                        }
+                    };
+                    if !output.handled {
                         return KeyAction::Pass;
                     }
-                };
-                if !output.handled {
-                    return KeyAction::Pass;
+                    match send_output(output.backspaces, &output.insert) {
+                        Ok(()) => KeyAction::Swallow,
+                        Err(_) => KeyAction::Pass,
+                    }
+                }));
+                if let Err(error) = result {
+                    eprintln!("hook error: {error}");
                 }
-                match send_output(output.backspaces, &output.insert) {
-                    Ok(()) => KeyAction::Swallow,
-                    Err(_) => KeyAction::Pass,
-                }
-            }));
-            if let Err(error) = result {
-                eprintln!("hook error: {error}");
-            }
-        });
+            });
+        }
         pump(Duration::from_millis(1000));
 
         let mut failures = 0;
