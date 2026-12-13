@@ -20,7 +20,7 @@ use crate::{
     config::ConfigFiles,
     gui::SettingsWindow,
     state::{decide, AppState, Composer},
-    tray::Event,
+    tray::{Event, TrayWake},
 };
 
 fn main() {
@@ -64,7 +64,7 @@ fn run() -> Result<()> {
         options,
         Box::new(move |cc| {
             let (sender, receiver) = mpsc::channel();
-            let window = SettingsWindow::new(
+            let (window, tray_wake) = SettingsWindow::new(
                 cc,
                 Arc::clone(&state),
                 files,
@@ -72,7 +72,7 @@ fn run() -> Result<()> {
                 receiver,
                 start_hidden,
             )?;
-            start_hook(Arc::clone(&state), sender, cc.egui_ctx.clone())?;
+            start_hook(Arc::clone(&state), sender, cc.egui_ctx.clone(), tray_wake)?;
             start_foreground_monitor(state)?;
             Ok(Box::new(window))
         }),
@@ -80,21 +80,21 @@ fn run() -> Result<()> {
     .map_err(|error| anyhow!("Không mở được VnKeyHT: {error}"))
 }
 
-fn start_hook(state: Arc<AppState>, sender: mpsc::Sender<Event>, ctx: egui::Context) -> Result<()> {
+fn start_hook(
+    state: Arc<AppState>,
+    sender: mpsc::Sender<Event>,
+    ctx: egui::Context,
+    tray_wake: TrayWake,
+) -> Result<()> {
     let mut composer = Composer::new(&state);
     thread::Builder::new().name("vnkey-hook".into()).spawn(move || {
         let backend = default_backend();
         #[cfg(windows)]
         let backend = backend.with_ctrl_shift_hotkey();
-        let changes = sender.clone();
-        let repaint = ctx.clone();
         let result = backend.run(Box::new(move |key| {
             let decision = decide(&state, &mut composer, key);
             if decision.mode_changed || decision.mode_toggled {
-                Event::ModeChanged {
-                    toggled: decision.mode_toggled,
-                }
-                .send(&changes, &repaint);
+                tray_wake.notify(decision.mode_toggled);
             }
             if let Some(output) = decision.output {
                 match send_output(output.backspaces, &output.insert) {

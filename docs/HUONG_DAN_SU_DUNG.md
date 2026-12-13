@@ -84,7 +84,7 @@ Thiết lập và bảng gõ tắt được giữ lại khi gỡ cài đặt. N�
 1. Mở VnKeyHT. Cửa sổ cài đặt bắt đầu ở trang **Chung**. Với cấu hình mới, ứng dụng dùng **Telex** và đang bật tiếng Việt.
 2. Trên Windows, tìm biểu tượng VnKeyHT cạnh đồng hồ. Nếu bị ẩn, bấm mũi tên mở các biểu tượng ẩn. Trên macOS, tìm ở thanh menu phía trên. **V** nền xanh dương là tiếng Việt. **E** nền xám là tiếng Anh.
 3. Bấm nút đóng của cửa sổ. Ứng dụng **không thoát** mà vẫn chạy ở khay hoặc thanh menu. Lần đầu bấm nút đóng, VnKeyHT hiện một hộp thoại nhắc điều này. Trên Windows, mở lại `vnkey.exe` cũng đưa cửa sổ cài đặt trở lại.
-4. Để mở lại trên Windows, bấm chuột trái vào biểu tượng. Bạn cũng có thể bấm chuột phải và chọn **Mở cài đặt**. Trên macOS, bấm biểu tượng rồi chọn **Mở cài đặt**.
+4. Để mở lại trên Windows, bấm đúp chuột trái vào biểu tượng **V/E**. Bạn cũng có thể bấm chuột phải và chọn **Mở cài đặt**. Trên macOS, bấm biểu tượng rồi chọn **Mở cài đặt**.
 5. Để thoát hẳn, mở menu biểu tượng rồi bấm **Thoát**.
 
 Để chạy ẩn trên Windows, mở thư mục chứa `vnkey.exe`, bấm thanh địa chỉ, gõ `cmd` và nhấn Enter. Trong cửa sổ lệnh, gõ `vnkey.exe --tray` rồi nhấn Enter. Thoát phiên đang chạy trước khi thử.
@@ -96,8 +96,9 @@ Thiết lập và bảng gõ tắt được giữ lại khi gỡ cài đặt. N�
 ## 4. Bật/tắt tiếng Việt
 
 1. **Bằng bàn phím Windows.** Giữ `Ctrl` và `Shift` rồi nhả cả hai. Trong lúc giữ, tránh nhấn thêm phím. Nhìn biểu tượng đổi giữa **V** và **E**.
-2. **Bằng menu.** Trên Windows, bấm chuột phải vào biểu tượng khay. Trên macOS, bấm biểu tượng trên thanh menu. Chọn **Bật tiếng Việt**. Dấu chọn xuất hiện khi tiếng Việt đang bật.
-3. **Trong cửa sổ.** Bấm **Chung** ở cột bên trái. Bấm công tắc cạnh **Đang gõ tiếng Việt** hoặc **Đang gõ tiếng Anh** để chuyển sang chế độ còn lại.
+2. **Bằng biểu tượng khay Windows.** Bấm chuột trái một lần vào **V/E** để đổi chế độ khi nhả chuột. Bấm đúp mở cài đặt và giữ chế độ ban đầu.
+3. **Bằng menu.** Trên Windows, bấm chuột phải vào biểu tượng khay. Trên macOS, bấm biểu tượng trên thanh menu. Chọn **Bật tiếng Việt**. Dấu chọn xuất hiện khi tiếng Việt đang bật.
+4. **Trong cửa sổ.** Bấm **Chung** ở cột bên trái. Bấm công tắc cạnh **Đang gõ tiếng Việt** hoặc **Đang gõ tiếng Anh** để chuyển sang chế độ còn lại.
 
 Để thử, mở Notepad hoặc TextEdit, bật tiếng Việt, chọn **Telex** và gõ `tieengs Vieetj`. Kết quả là **tiếng Việt** khi **Viết hoa đầu câu** đang tắt.
 
@@ -389,7 +390,7 @@ Khi muốn kết thúc phiên, chọn **Thoát** để ứng dụng ghi lại s�
 6. **Từ tiếng Anh xuất hiện dấu.** Trong **Chung** → **Tùy chọn gõ**, bật **Tự khôi phục từ** và nhấn phím cách để kết thúc từ. Nếu cần hủy ngay dấu vừa nhập, lặp phím dấu như `ass` → `as`. Khi viết cả đoạn tiếng Anh, đổi sang **E**.
 7. **Phần mềm diệt virus chặn tệp.** Mở lịch sử bảo vệ của phần mềm và xem tệp cùng tên cảnh báo. Tải lại từ trang phát hành chính thức nếu bản hiện tại đến từ nguồn khác. Nếu bản chính thức vẫn bị chặn, gửi tên cảnh báo và phiên bản vào mục Issues để dự án kiểm tra.
 8. **macOS mở được cửa sổ nhưng không gõ được.** Mở **System Settings** → **Privacy & Security** → **Accessibility**. Bật quyền cho bản **VnKeyHT** đang dùng trong **Applications**. Chọn **Thoát** ở menu biểu tượng, rồi mở lại ứng dụng.
-9. **Bấm tệp chạy lần hai mà cửa sổ không xuất hiện.** VnKeyHT chỉ chạy một bản. Trên Windows, khi bạn mở `vnkey.exe` lần nữa, cửa sổ của bản đang chạy sẽ tự hiện lên phía trước. Nếu vẫn không thấy, bấm mũi tên **^** cạnh đồng hồ để xem biểu tượng ẩn rồi bấm chuột trái vào biểu tượng **V**, hoặc bấm chuột phải và chọn **Mở cài đặt**. Trên macOS, bấm biểu tượng trên thanh menu và chọn **Mở cài đặt**.
+9. **Bấm tệp chạy lần hai mà cửa sổ không xuất hiện.** VnKeyHT chỉ chạy một bản. Trên Windows, khi bạn mở `vnkey.exe` lần nữa, cửa sổ của bản đang chạy sẽ tự hiện lên phía trước. Nếu vẫn không thấy, bấm mũi tên **^** cạnh đồng hồ để xem biểu tượng ẩn rồi bấm đúp chuột trái vào biểu tượng **V/E**, hoặc bấm chuột phải và chọn **Mở cài đặt**. Trên macOS, bấm biểu tượng trên thanh menu và chọn **Mở cài đặt**.
 10. **Ctrl + Shift không đổi chế độ.** Trên Windows, thử nhấn rồi nhả cả hai phím mà không kèm phím khác. Kiểm tra bố cục bàn phím và thử **Bật tiếng Việt** trong menu khay. Trên macOS, dùng menu hoặc công tắc trong **Chung**.
 11. **Gõ `vieetj` mà dấu ra sai.** Mở **Chung** → **Kiểu gõ** và chọn **Telex**. Thử trong Notepad hoặc TextEdit. Trên Windows, nếu chỉ sai ở một ứng dụng, kiểm tra **Ứng dụng loại trừ** và chế độ đã lưu cho ứng dụng đó.
 12. **Từ khóa gõ tắt không bung.** Bật tiếng Việt. Bật **Gõ tắt** trong **Chung** → **Tùy chọn gõ**. Mở trang **Gõ tắt**, tìm đúng mục, rồi gõ lại từ khóa và nhấn phím cách.
@@ -416,8 +417,8 @@ Có thể chọn riêng phần dưới đây rồi in vùng đã chọn bằng `
 | Việc cần làm | Phím hoặc nơi bấm |
 | --- | --- |
 | Đổi giữa V/E trên Windows | Nhấn rồi nhả `Ctrl + Shift`, tránh kèm phím khác. |
-| Đổi giữa V/E bằng chuột | Menu biểu tượng → **Bật tiếng Việt**. |
-| Mở cài đặt | Menu biểu tượng → **Mở cài đặt**. |
+| Đổi giữa V/E bằng chuột | Trên Windows, bấm chuột trái một lần vào **V/E**. Bạn cũng có thể chọn **Bật tiếng Việt** trong menu biểu tượng. |
+| Mở cài đặt | Trên Windows, bấm đúp **V/E**. Bạn cũng có thể chọn **Mở cài đặt** trong menu biểu tượng. |
 | Đổi kiểu gõ | **Chung** → **Kiểu gõ**. |
 | Chèn gõ tắt | Bật **Gõ tắt**. Gõ từ khóa rồi nhấn phím cách. |
 | Chuyển mã nhanh | Sao chép chữ → **Chuyển mã** → chọn bảng mã → **Chuyển clipboard** → dán. |

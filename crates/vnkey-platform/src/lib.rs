@@ -18,6 +18,11 @@
 )]
 mod native;
 
+#[cfg_attr(windows, path = "notifier_windows.rs")]
+#[cfg_attr(not(windows), path = "notifier_repaint.rs")]
+mod notifier;
+pub use notifier::{MainThreadNotifier, NotifyHandle};
+
 #[cfg(windows)]
 mod single_instance;
 

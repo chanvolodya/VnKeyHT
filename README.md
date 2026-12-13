@@ -22,7 +22,7 @@ VnKeyHT là bộ gõ tiếng Việt mã nguồn mở viết bằng Rust. Bạn c
 | F8 | **Viết hoa đầu câu** tự động. |
 | F9 | **Chuyển mã** giữa năm bảng mã, bỏ dấu và đổi hoa thường. |
 | F10 | **Nhớ chế độ theo ứng dụng** và **Ứng dụng loại trừ** trên Windows. |
-| F11 | `Ctrl + Shift` đổi chế độ trên Windows, biểu tượng V/E ở khay hoặc thanh menu. |
+| F11 | Trên Windows, nhả `Ctrl + Shift` hoặc bấm biểu tượng khay để đổi V/E. Bấm đúp để mở cài đặt. Trên macOS, dùng menu biểu tượng. |
 | F12 | **Thống kê** số từ đã gõ và ký tự tiết kiệm nhờ gõ tắt. |
 | F13 | Giao diện **Hệ thống**, **Sáng**, **Tối** và **Khởi động cùng hệ thống**. |
 

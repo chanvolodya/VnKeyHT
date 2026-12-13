@@ -3,6 +3,7 @@ mod pages;
 mod style;
 
 use std::{
+    rc::Rc,
     sync::{mpsc, Arc},
     time::Duration,
 };
@@ -11,11 +12,12 @@ use anyhow::{Context, Result};
 use auto_launch::{AutoLaunch, AutoLaunchBuilder};
 use egui::{RichText, ViewportCommand};
 use vnkey_engine::InputMethod;
+use vnkey_platform::MainThreadNotifier;
 
 use crate::{
-    config::{Config, ConfigFiles},
+    config::ConfigFiles,
     state::AppState,
-    tray::{Event, Tray},
+    tray::{Event, Tray, TrayWake},
 };
 
 use self::{
@@ -60,8 +62,8 @@ impl Page {
 pub(crate) struct SettingsWindow {
     state: Arc<AppState>,
     input: GuiInput,
-    files: ConfigFiles,
-    tray: Tray,
+    notifier: MainThreadNotifier,
+    tray: Rc<Tray>,
     events: mpsc::Receiver<Event>,
     page: Page,
     autostart: Result<(AutoLaunch, bool)>,
@@ -73,7 +75,6 @@ pub(crate) struct SettingsWindow {
     quitting: bool,
     start_hidden: bool,
     first_frame: bool,
-    saved_config: Config,
 }
 
 impl SettingsWindow {
@@ -84,44 +85,31 @@ impl SettingsWindow {
         sender: &mpsc::Sender<Event>,
         events: mpsc::Receiver<Event>,
         start_hidden: bool,
-    ) -> Result<Self> {
-        let saved_config = state.config_to_save();
+    ) -> Result<(Self, TrayWake)> {
         let input = GuiInput::new(&state);
         style::load_fonts(&cc.egui_ctx);
-        style::apply(&cc.egui_ctx, saved_config.theme);
-        let tray = Tray::new(
-            &cc.egui_ctx,
-            sender,
-            state.enabled(),
-            saved_config.engine.method,
-        )?;
-        Ok(Self {
-            state,
-            input,
-            files,
-            tray,
-            events,
-            saved_config,
-            start_hidden,
-            page: Page::default(),
-            autostart: autostart_setting(),
-            macros: MacroEditor::default(),
-            conversion: Conversion::default(),
-            app_name: String::new(),
-            notice: None,
-            hook_error: None,
-            quitting: false,
-            first_frame: true,
-        })
-    }
-
-    fn save_config(&mut self) -> Result<()> {
-        let config = self.state.config_to_save();
-        if self.saved_config != config {
-            self.files.save_config(&config)?;
-            self.saved_config = config;
-        }
-        Ok(())
+        style::apply(&cc.egui_ctx, state.config().theme);
+        let (tray, notifier, wake) = Tray::new(&cc.egui_ctx, sender, Arc::clone(&state), files)?;
+        Ok((
+            Self {
+                state,
+                input,
+                notifier,
+                tray,
+                events,
+                start_hidden,
+                page: Page::default(),
+                autostart: autostart_setting(),
+                macros: MacroEditor::default(),
+                conversion: Conversion::default(),
+                app_name: String::new(),
+                notice: None,
+                hook_error: None,
+                quitting: false,
+                first_frame: true,
+            },
+            wake,
+        ))
     }
 
     fn show_result(&mut self, result: Result<()>, success: Option<&str>) -> bool {
@@ -138,7 +126,7 @@ impl SettingsWindow {
     }
 
     fn save_with_notice(&mut self) {
-        let result = self.save_config();
+        let result = self.tray.save_config();
         self.show_result(result, None);
     }
 
@@ -146,44 +134,34 @@ impl SettingsWindow {
         let mut config = self.state.config();
         if config.mark_tray_hint_shown() {
             self.state.set_config(config);
+            let open_hint = if cfg!(windows) {
+                "Bấm đúp biểu tượng V/E để mở lại."
+            } else {
+                "Chọn Mở cài đặt trong menu biểu tượng để mở lại."
+            };
             rfd::MessageDialog::new()
                 .set_parent(frame)
                 .set_title("VnKeyHT vẫn đang chạy")
                 .set_level(rfd::MessageLevel::Info)
-                .set_description(
-                    "VnKeyHT vẫn chạy dưới khay hệ thống. Bấm biểu tượng V để mở lại, \
-                     chọn Thoát trong menu khay để tắt hẳn.",
-                )
+                .set_description(format!(
+                    "VnKeyHT vẫn chạy dưới khay hệ thống. {open_hint} \
+                     Chọn Thoát trong menu khay để tắt hẳn."
+                ))
                 .show();
             self.save_with_notice();
         }
     }
 
     fn handle_events(&mut self, ctx: &egui::Context) {
-        let mut sync_tray = false;
         while let Ok(event) = self.events.try_recv() {
             match event {
-                Event::Toggle => {
-                    self.state.toggle();
-                    sync_tray = true;
-                    self.save_with_notice();
-                }
-                Event::Method(method) => {
-                    let mut config = self.state.config();
-                    if config.engine.method != method {
-                        config.engine.method = method;
-                        self.state.set_config(config);
-                        self.save_with_notice();
-                    }
-                    sync_tray = true;
-                }
                 Event::Open => {
                     self.start_hidden = false;
                     ctx.send_viewport_cmd(ViewportCommand::Visible(true));
                     ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(ViewportCommand::Focus);
                 }
-                Event::Exit => match self.save_config() {
+                Event::Exit => match self.tray.save_config() {
                     Ok(()) => {
                         self.quitting = true;
                         ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -194,12 +172,6 @@ impl SettingsWindow {
                         ctx.send_viewport_cmd(ViewportCommand::Focus);
                     }
                 },
-                Event::ModeChanged { toggled } => {
-                    sync_tray = true;
-                    if toggled {
-                        self.save_with_notice();
-                    }
-                }
                 Event::HookError(error) => {
                     self.hook_error = Some(error);
                     self.start_hidden = false;
@@ -207,16 +179,6 @@ impl SettingsWindow {
                 }
             }
         }
-        if sync_tray {
-            self.sync_tray();
-        }
-    }
-
-    fn sync_tray(&mut self) {
-        let result = self
-            .tray
-            .sync(self.state.enabled(), self.state.config().engine.method);
-        self.show_result(result, None);
     }
 
     fn render_page(&mut self, ui: &mut egui::Ui) {
@@ -230,6 +192,9 @@ impl SettingsWindow {
 
         if let Some(error) = &self.hook_error {
             ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        if let Some(error) = self.tray.take_error() {
+            self.notice = Some((error, true));
         }
         if let Some((message, error)) = &self.notice {
             let color = if *error {
@@ -250,7 +215,9 @@ impl SettingsWindow {
         match self.page {
             Page::General => self.general(ui, palette, &mut config),
             Page::Macros => {
-                let result = self.macros.show(ui, palette, &self.state, &self.files);
+                let result = self
+                    .macros
+                    .show(ui, palette, &self.state, self.tray.files());
                 if let Some(result) = result {
                     self.show_result(result, Some("Đã lưu thay đổi gõ tắt."));
                 }
@@ -278,8 +245,7 @@ impl SettingsWindow {
             }
         }
         if before != config || was_enabled != self.state.enabled() {
-            self.sync_tray();
-            self.save_with_notice();
+            self.tray.settings_changed();
         }
     }
 
@@ -346,6 +312,7 @@ impl eframe::App for SettingsWindow {
             }
             ctx.request_repaint_after(Duration::from_millis(50));
         }
+        self.notifier.dispatch_pending();
         self.handle_events(ctx);
         if self.quitting {
             return;
