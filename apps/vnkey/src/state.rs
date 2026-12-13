@@ -91,11 +91,6 @@ impl AppState {
         self.enabled.load(Ordering::Acquire)
     }
 
-    /// Return the global mode used by the settings window.
-    pub(crate) fn global_enabled(&self) -> bool {
-        self.modes.read().expect("mode lock poisoned").global
-    }
-
     /// Read the engine configuration and macro table from the same settings snapshot.
     pub(crate) fn engine_settings(&self) -> (EngineConfig, Arc<MacroTable>) {
         let settings = self.settings.read().expect("settings lock poisoned");

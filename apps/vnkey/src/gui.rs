@@ -298,6 +298,9 @@ impl SettingsWindow {
 
 impl eframe::App for SettingsWindow {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if self.input.toggle_hotkey(&self.state, raw_input) {
+            self.tray.settings_changed();
+        }
         self.input.rewrite(&self.state, ctx, raw_input);
     }
 

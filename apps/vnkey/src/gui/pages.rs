@@ -29,7 +29,7 @@ impl SettingsWindow {
                 ui,
                 palette,
                 label,
-                "Ctrl + Shift để chuyển chế độ trên Windows",
+                "Nhấn rồi nhả Ctrl + Shift để chuyển chế độ",
                 &mut enabled,
                 true,
             ) {

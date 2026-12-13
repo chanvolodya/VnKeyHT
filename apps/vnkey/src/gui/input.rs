@@ -10,6 +10,7 @@ pub(super) struct GuiInput {
     engine: Engine,
     macros: Arc<MacroTable>,
     focused: Option<Id>,
+    ctrl_shift: CtrlShift,
 }
 
 impl GuiInput {
@@ -22,7 +23,18 @@ impl GuiInput {
             engine,
             macros,
             focused: None,
+            ctrl_shift: CtrlShift::default(),
         }
+    }
+
+    /// Toggle the shared mode when the settings window receives Ctrl+Shift.
+    pub(super) fn toggle_hotkey(&mut self, state: &AppState, input: &RawInput) -> bool {
+        if !self.ctrl_shift.update(input) {
+            return false;
+        }
+        state.toggle();
+        reset(&mut self.engine);
+        true
     }
 
     /// Rewrite keyboard events before egui delivers them to the focused widget.
@@ -32,7 +44,7 @@ impl GuiInput {
             reset(&mut self.engine);
             self.focused = focused;
         }
-        if !input.focused || !ctx.wants_keyboard_input() || !state.global_enabled() {
+        if !input.focused || !ctx.wants_keyboard_input() || !state.enabled() {
             reset(&mut self.engine);
             return;
         }
@@ -50,6 +62,45 @@ impl GuiInput {
         }
 
         input.events = rewrite_events(&mut self.engine, std::mem::take(&mut input.events));
+    }
+}
+
+#[derive(Default)]
+struct CtrlShift {
+    chord_pressed: bool,
+    cancelled: bool,
+}
+
+impl CtrlShift {
+    fn update(&mut self, input: &RawInput) -> bool {
+        let modifiers = input.modifiers;
+        // On Windows and Linux, egui mirrors Ctrl into `command`.
+        let other_modifier =
+            modifiers.alt || modifiers.mac_cmd || (modifiers.command && !modifiers.ctrl);
+        self.cancelled |= !input.focused
+            || other_modifier
+            || input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    Event::Key { .. }
+                        | Event::Text(_)
+                        | Event::PointerButton { .. }
+                        | Event::Copy
+                        | Event::Cut
+                        | Event::Paste(_)
+                        | Event::WindowFocused(false)
+                )
+            });
+
+        if modifiers.ctrl || modifiers.shift {
+            self.chord_pressed |= modifiers.ctrl && modifiers.shift;
+            return false;
+        }
+
+        // Other input in the final release frame can have arrived before release.
+        let fire = self.chord_pressed && !self.cancelled;
+        *self = Self::default();
+        fire
     }
 }
 
@@ -197,6 +248,124 @@ mod tests {
         Event::Text(text.into())
     }
 
+    fn frame(modifiers: Modifiers) -> RawInput {
+        RawInput {
+            modifiers,
+            ..RawInput::default()
+        }
+    }
+
+    #[test]
+    fn ctrl_shift_fires_once_after_a_clean_chord() {
+        let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+        let shift = Modifiers::SHIFT;
+        let both = ctrl | shift;
+        let release = Modifiers::NONE;
+        let with_event = |modifiers, event| RawInput {
+            events: vec![event],
+            ..frame(modifiers)
+        };
+        let frames = |steps: &[Modifiers]| steps.iter().copied().map(frame).collect::<Vec<_>>();
+
+        for (name, inputs, fires_at) in [
+            (
+                "Ctrl first",
+                frames(&[ctrl, both, release, release]),
+                Some(2),
+            ),
+            ("Shift first", frames(&[shift, both, release]), Some(2)),
+            (
+                "release separately",
+                frames(&[ctrl, both, ctrl, release]),
+                Some(3),
+            ),
+            ("same frame press", frames(&[both, release]), Some(1)),
+            ("Ctrl only", frames(&[ctrl, release]), None),
+            (
+                "held across frames",
+                frames(&[both, both, both, shift, shift, release, release]),
+                Some(5),
+            ),
+            (
+                "Ctrl+Shift+Z",
+                vec![
+                    frame(both),
+                    with_event(both, key(Key::Z, both)),
+                    frame(release),
+                ],
+                None,
+            ),
+            (
+                "Ctrl+C before Shift",
+                vec![with_event(ctrl, Event::Copy), frame(both), frame(release)],
+                None,
+            ),
+            (
+                "text batched with release",
+                vec![frame(both), with_event(release, text("z"))],
+                None,
+            ),
+            (
+                "mouse click",
+                vec![
+                    frame(both),
+                    with_event(
+                        both,
+                        Event::PointerButton {
+                            pos: egui::Pos2::ZERO,
+                            button: egui::PointerButton::Primary,
+                            pressed: true,
+                            modifiers: both,
+                        },
+                    ),
+                    frame(release),
+                ],
+                None,
+            ),
+            ("Alt", frames(&[both | Modifiers::ALT, both, release]), None),
+            (
+                "Command on macOS",
+                frames(&[
+                    Modifiers::CTRL | shift | Modifiers::MAC_CMD | Modifiers::COMMAND,
+                    release,
+                ]),
+                None,
+            ),
+            (
+                "focus loss and fresh chord",
+                vec![
+                    frame(both),
+                    RawInput {
+                        focused: false,
+                        ..frame(both)
+                    },
+                    frame(both),
+                    frame(release),
+                    frame(both),
+                    frame(release),
+                ],
+                Some(5),
+            ),
+            (
+                "focus loss and return in same frame",
+                vec![
+                    frame(both),
+                    with_event(release, Event::WindowFocused(false)),
+                ],
+                None,
+            ),
+        ] {
+            let mut hotkey = CtrlShift::default();
+            for (index, input) in inputs.iter().enumerate() {
+                assert_eq!(
+                    hotkey.update(input),
+                    fires_at == Some(index),
+                    "{name}, frame {index}"
+                );
+            }
+        }
+    }
+
     fn apply_events(events: Vec<Event>) -> String {
         let mut visible = String::new();
         for event in events {
@@ -271,16 +440,26 @@ mod tests {
     }
 
     #[test]
-    fn gui_uses_global_mode_and_reloads_settings() {
+    fn gui_uses_effective_mode_after_hotkey_and_reloads_settings() {
         let state = AppState::new(
             Config {
-                enabled: false,
+                enabled: true,
                 remember_per_app: true,
-                excluded_apps: vec!["vnkey.exe".into()],
+                app_modes: [("editor.exe".into(), false)].into(),
                 ..Config::default()
             },
             MacroTable::new(),
         );
+        let mut composer = crate::state::Composer::new(&state);
+        crate::state::decide(
+            &state,
+            &mut composer,
+            vnkey_platform::KeyEvent {
+                kind: vnkey_platform::KeyEventKind::ContextReset,
+                app_id: Some("editor.exe".into()),
+            },
+        );
+        assert!(!state.enabled());
         let mut gui = GuiInput::new(&state);
         let ctx = egui::Context::default();
         ctx.memory_mut(|memory| memory.request_focus(Id::new("edit")));
@@ -291,17 +470,10 @@ mod tests {
         gui.rewrite(&state, &ctx, &mut input);
         assert_eq!(input.events, [text("vieetj")]);
 
-        state.toggle();
-        let mut composer = crate::state::Composer::new(&state);
-        crate::state::decide(
-            &state,
-            &mut composer,
-            vnkey_platform::KeyEvent {
-                kind: vnkey_platform::KeyEventKind::Hotkey,
-                app_id: Some("editor.exe".into()),
-            },
-        );
-        assert!(!state.enabled());
+        assert!(!gui.toggle_hotkey(&state, &frame(Modifiers::CTRL | Modifiers::SHIFT)));
+        assert!(gui.toggle_hotkey(&state, &frame(Modifiers::NONE)));
+        assert!(state.enabled());
+        assert!(state.config_to_save().app_modes["editor.exe"]);
 
         let mut config = state.config();
         config.engine.method = InputMethod::Vni;
@@ -313,6 +485,18 @@ mod tests {
         input.events = vec![text("tie6ng1 vn ")];
         gui.rewrite(&state, &ctx, &mut input);
         assert_eq!(apply_events(input.events), "tiếng Việt Nam ");
+
+        input.events = vec![text("tie6ng")];
+        gui.rewrite(&state, &ctx, &mut input);
+        assert!(!gui.engine.current_word().is_empty());
+        assert!(!gui.toggle_hotkey(&state, &frame(Modifiers::CTRL | Modifiers::SHIFT)));
+        assert!(gui.toggle_hotkey(&state, &frame(Modifiers::NONE)));
+        assert!(gui.engine.current_word().is_empty());
+        assert!(!state.enabled());
+        assert!(state.config_to_save().enabled);
+        input.events = vec![text("tie6ng1 vn ")];
+        gui.rewrite(&state, &ctx, &mut input);
+        assert_eq!(input.events, [text("tie6ng1 vn ")]);
     }
 
     #[test]
