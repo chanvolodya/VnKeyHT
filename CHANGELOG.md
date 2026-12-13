@@ -1,9 +1,10 @@
 # Lịch sử thay đổi
 
-## Unreleased
+## 0.1.2 — 2026-12-13
 
 - Trên Windows, biểu tượng V/E, tooltip và dấu chọn trên menu khay cập nhật khi nhả `Ctrl + Shift` hoặc đổi chế độ trong menu, kể cả khi cửa sổ cài đặt đang ẩn.
 - Bấm chuột trái vào biểu tượng khay để đổi V/E. Bấm đúp để mở cài đặt và giữ chế độ ban đầu. Thay đổi được lưu cả khi cửa sổ cài đặt đang ẩn.
+- `Ctrl + Shift` đổi V/E cả khi cửa sổ VnKeyHT đang được chọn. Cửa sổ, biểu tượng khay và công tắc ở trang **Chung** luôn cùng một chế độ.
 
 ## 0.1.1 — 2026-12-13
 
