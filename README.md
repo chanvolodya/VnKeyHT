@@ -29,8 +29,8 @@ VnKeyHT là bộ gõ tiếng Việt mã nguồn mở viết bằng Rust. Bạn c
 ## Cài đặt
 
 1. Mở [Releases](https://github.com/chanvolodya/VnKeyHT/releases) và chọn gói bên dưới **Assets**.
-2. Trên Windows x64, giải nén gói `windows-x64.zip` vào một thư mục cố định rồi mở `vnkey.exe`. Thoát UniKey, EVKey hoặc bộ gõ khác và chọn bàn phím thường trước khi dùng.
-3. Trên macOS, chọn gói `macos-arm64.zip` cho Apple silicon hoặc `macos-x64.zip` cho Intel. Giải nén, kéo `VnKeyHT.app` vào **Applications** rồi mở ứng dụng. Cấp **Accessibility** theo [hướng dẫn cài đặt](docs/HUONG_DAN_SU_DUNG.md#cai-dat).
+2. Trên Windows x64, tải và chạy `VnKeyHT-<tag>-windows-x64-setup.exe`. Bộ cài mặc định cài cho tài khoản hiện tại và không cần quyền quản trị. Với bản portable, giải nén gói `windows-x64.zip` vào thư mục cố định rồi mở `vnkey.exe`. Thoát UniKey, EVKey hoặc bộ gõ khác và chọn bàn phím thường trước khi dùng.
+3. Trên macOS, chọn gói `macos-arm64.zip` cho Apple silicon hoặc `macos-x64.zip` cho Intel. Giải nén, kéo `VnKeyHT.app` vào **Applications** rồi mở ứng dụng. VnKeyHT xuất hiện trên thanh menu. Cấp quyền **Accessibility** để gõ tiếng Việt. [Hướng dẫn cài đặt](docs/HUONG_DAN_SU_DUNG.md#cai-dat)
 4. Trên Linux, build từ mã nguồn để dùng **Chuyển mã**.
 
 ### Build từ mã nguồn

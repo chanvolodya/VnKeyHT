@@ -46,20 +46,48 @@ jobs:
           Copy-Item 'docs/HUONG_DAN_SU_DUNG.md' -Destination "$stage/docs"
           Copy-Item 'docs/images' -Recurse -Destination "$stage/docs"
           Compress-Archive -Path "$stage/*" -DestinationPath "dist/VnKeyHT-$env:GITHUB_REF_NAME-$env:ASSET_SUFFIX.zip"
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $isccPaths = @(
+            $env:ISCC
+            '.tools\innosetup\ISCC.exe'
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          )
+          if (-not ($isccPaths | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          }
+          ./packaging/windows/build-installer.ps1 -Tag $env:GITHUB_REF_NAME `
+            -SourceExe "target/$env:RUST_TARGET/release/vnkey.exe" -OutputDir dist
       - name: Package macOS
         if: runner.os == 'macOS'
         shell: bash
         run: |
           stage=release-stage
           app="$stage/VnKeyHT.app"
-          mkdir -p "$app/Contents/MacOS" "$stage/docs" dist
+          iconset="$stage/VnKeyHT.iconset"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset" "$stage/docs" dist
           install -m 755 "target/$RUST_TARGET/release/vnkey" "$app/Contents/MacOS/vnkey"
+          for size in 16 32 128 256 512; do
+            cp "apps/vnkey/assets/icons/vnkey-$size.png" "$iconset/icon_${size}x${size}.png"
+            cp "apps/vnkey/assets/icons/vnkey-$((size * 2)).png" "$iconset/icon_${size}x${size}@2x.png"
+          done
+          iconutil -c icns "$iconset" -o "$app/Contents/Resources/VnKeyHT.icns"
+          rm -r "$iconset"
           version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
           /usr/libexec/PlistBuddy \
             -c "Add :CFBundleExecutable string vnkey" \
             -c "Add :CFBundleIdentifier string io.VnKeyHT.VnKeyHT" \
             -c "Add :CFBundleInfoDictionaryVersion string 6.0" \
             -c "Add :CFBundleName string VnKeyHT" \
+            -c "Add :CFBundleDisplayName string VnKeyHT" \
+            -c "Add :CFBundleIconFile string VnKeyHT" \
+            -c "Add :LSUIElement bool true" \
+            -c "Add :NSHighResolutionCapable bool true" \
+            -c "Add :LSMinimumSystemVersion string 11.0" \
             -c "Add :CFBundlePackageType string APPL" \
             -c "Add :CFBundleShortVersionString string $version" \
             -c "Add :CFBundleVersion string $version" \
@@ -73,7 +101,9 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.asset }}
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
           if-no-files-found: error
 
   publish:
@@ -99,6 +129,9 @@ jobs:
             test -s "$package"
             packages+=("$package")
           done
+          installer="dist/VnKeyHT-$GITHUB_REF_NAME-windows-x64-setup.exe"
+          test -s "$installer"
+          packages+=("$installer")
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${packages[@]}" --clobber
           else

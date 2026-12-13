@@ -3,6 +3,7 @@
 
 mod config;
 mod gui;
+mod icon;
 mod state;
 mod tray;
 
@@ -46,11 +47,16 @@ fn run() -> Result<()> {
 
     let state = Arc::new(AppState::new(files.load_config()?, files.load_macros()?));
     let start_hidden = std::env::args_os().any(|arg| arg == "--tray");
+    const ICON_SIZE: u32 = 64;
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([760.0, 520.0])
             .with_min_inner_size([640.0, 420.0])
-            .with_icon(tray::window_icon()),
+            .with_icon(egui::IconData {
+                rgba: icon::mode_icon_rgba(true, ICON_SIZE),
+                width: ICON_SIZE,
+                height: ICON_SIZE,
+            }),
         ..Default::default()
     };
     eframe::run_native(

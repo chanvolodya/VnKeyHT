@@ -41,16 +41,27 @@ Trong cửa sổ VnKeyHT, bấm **Giới thiệu** ở cột bên trái để xe
 
 ### Windows
 
-1. Mở [trang Releases](https://github.com/chanvolodya/VnKeyHT/releases). Ở bản phát hành, mở **Assets** và tải tệp `VnKeyHT-<tag>-windows-x64.zip`.
-2. Trong File Explorer, bấm chuột phải vào tệp ZIP rồi chọn **Extract All…**. Chọn thư mục cố định, ví dụ `D:\Apps\VnKeyHT` hoặc `C:\Program Files\VnKeyHT` nếu có quyền ghi ở đó.
-3. **Thoát UniKey, EVKey và các bộ gõ khác trước khi dùng.** Nếu đang chọn bàn phím Microsoft Telex, nhấn `Win + Space` và chọn bàn phím thường, ví dụ **English (United States) – US**.
-4. Mở thư mục đã giải nén rồi bấm đúp `vnkey.exe`.
-5. Nếu Windows SmartScreen hiện cảnh báo, kiểm tra tệp đến từ trang phát hành chính thức và đúng phiên bản đã chọn. Khi đã xác nhận nguồn và muốn tiếp tục, bấm **More info**, rồi **Run anyway**. Phần mềm diệt virus có thể cảnh báo vì VnKeyHT dùng cơ chế theo dõi và xử lý phím toàn hệ thống. Nếu tệp bị chặn, xem [mục xử lý sự cố](#xu-ly-su-co).
+#### Phương án 1 — Dùng bộ cài
+
+1. Vào **Assets** của bản phát hành và tải `VnKeyHT-<tag>-windows-x64-setup.exe`. [Trang Releases](https://github.com/chanvolodya/VnKeyHT/releases)
+2. Bấm đúp tệp vừa tải. Bộ cài mặc định cài cho tài khoản hiện tại và không cần quyền quản trị. Chọn cài cho mọi người nếu muốn dùng chung trên máy và có quyền quản trị.
+3. **Khởi động VnKeyHT cùng Windows** được chọn sẵn. **Tạo lối tắt trên màn hình** mặc định bỏ chọn. Bạn có thể đổi cả hai tùy chọn trước khi bấm **Install**.
+4. Chọn **Chạy VnKeyHT** ở trang cuối, hoặc mở **VnKeyHT** từ Start Menu. Start Menu cũng có lối tắt **Hướng dẫn sử dụng VnKeyHT**.
+
+#### Phương án 2 — Dùng bản ZIP portable
+
+1. Trong **Assets**, tải `VnKeyHT-<tag>-windows-x64.zip`.
+2. Trong File Explorer, bấm chuột phải vào tệp ZIP, chọn **Extract All…** rồi giải nén vào thư mục cố định, ví dụ `D:\Apps\VnKeyHT`.
+3. Mở thư mục đã giải nén rồi bấm đúp `vnkey.exe`.
+
+**Thoát UniKey, EVKey và các bộ gõ khác trước khi dùng.** Nếu đang chọn bàn phím Microsoft Telex, nhấn `Win + Space` và chọn bàn phím thường, ví dụ **English (United States) – US**.
+
+Nếu Windows SmartScreen hiện cảnh báo, kiểm tra tệp đến từ trang phát hành chính thức và đúng phiên bản đã chọn. Khi đã xác nhận nguồn và muốn tiếp tục, bấm **More info**, rồi **Run anyway**. Phần mềm diệt virus có thể cảnh báo vì VnKeyHT dùng cơ chế theo dõi và xử lý phím toàn hệ thống. Nếu tệp bị chặn, xem [mục xử lý sự cố](#xu-ly-su-co).
 
 ### macOS
 
 1. Mở [trang Releases](https://github.com/chanvolodya/VnKeyHT/releases) và vào **Assets**. Tải `VnKeyHT-<tag>-macos-arm64.zip` cho Apple silicon hoặc `VnKeyHT-<tag>-macos-x64.zip` cho Intel. Để kiểm tra loại máy, mở menu Apple → **About This Mac** và xem **Chip** hoặc **Processor**.
-2. Bấm đúp tệp ZIP trong Finder. Kéo `VnKeyHT.app` vào **Applications**, sau đó mở ứng dụng. Dùng nguồn nhập bàn phím thường, ví dụ **ABC**, và thoát các bộ gõ tiếng Việt khác.
+2. Bấm đúp tệp ZIP trong Finder. Kéo `VnKeyHT.app` vào **Applications**, sau đó mở ứng dụng. Biểu tượng VnKeyHT nằm ở thanh menu và không hiện trong Dock. Chọn **Mở cài đặt** ở menu biểu tượng để mở cửa sổ. Dùng nguồn nhập bàn phím thường, ví dụ **ABC**, và thoát các bộ gõ tiếng Việt khác.
 3. Mở menu Apple → **System Settings** → **Privacy & Security** → **Accessibility**. Bật công tắc cạnh **VnKeyHT**. Nếu chưa thấy tên ứng dụng, bấm **+**, chọn `VnKeyHT.app` trong **Applications**, rồi bật công tắc.
 4. Bấm biểu tượng VnKeyHT trên thanh menu, chọn **Thoát**, rồi mở lại `VnKeyHT.app` trong **Applications**. Thử gõ `tieengs Vieetj` trong TextEdit.
 5. Nếu macOS chặn vì ứng dụng chưa được công chứng, kiểm tra đúng tệp từ trang phát hành. Sau lần mở bị chặn, vào **System Settings** → **Privacy & Security** và chọn **Open Anyway** nếu macOS hiện nút này.
@@ -61,10 +72,10 @@ Bản hiện tại dùng được trang **Chuyển mã** khi chạy ứng dụng
 
 ### Gỡ cài đặt
 
-1. Nếu đã bật chạy lúc đăng nhập, mở **Chung** → **Giao diện và khởi động** rồi tắt **Khởi động cùng hệ thống**.
-2. Mở menu biểu tượng VnKeyHT và chọn **Thoát**.
-3. Trên Windows, xóa thư mục đã giải nén và lối tắt đã tạo. Trên macOS, kéo `VnKeyHT.app` từ **Applications** vào Thùng rác và gỡ mục **VnKeyHT** trong **Accessibility** nếu còn. Trên Linux, xóa tệp thực thi bạn đã cài hoặc thư mục bản build.
-4. Nếu muốn xóa cả thiết lập và bảng gõ tắt, mở thư mục cấu hình theo [mục 13](#khoi-dong), sao lưu rồi xóa hai tệp `config.toml` và `macros.txt` nếu có.
+- **Windows dùng bộ cài.** Mở **Settings** → **Apps**, tìm **VnKeyHT** và chọn **Uninstall**, hoặc mở Start Menu và chọn **Gỡ cài đặt VnKeyHT**. Trình gỡ xóa mục khởi động cùng Windows do bộ cài tạo.
+- **Windows portable, macOS và Linux.** Tắt **Khởi động cùng hệ thống** trong **Chung** nếu đã bật, rồi chọn **Thoát** trong menu biểu tượng. Trên Windows, xóa thư mục đã giải nén và lối tắt đã tạo. Trên macOS, kéo `VnKeyHT.app` từ **Applications** vào Thùng rác và gỡ mục **VnKeyHT** trong **Accessibility** nếu còn. Trên Linux, xóa tệp thực thi đã cài hoặc thư mục bản build.
+
+Thiết lập và bảng gõ tắt được giữ lại khi gỡ cài đặt. Nếu muốn xóa cả hai, mở thư mục cấu hình, sao lưu rồi xóa `config.toml` và `macros.txt` nếu có. [Vị trí thư mục cấu hình](#khoi-dong)
 
 <a name="lan-dau"></a>
 

@@ -1,5 +1,10 @@
 # Lịch sử thay đổi
 
+## Chưa phát hành
+
+- Thêm bộ cài Windows x64 theo tài khoản người dùng, với tùy chọn khởi động cùng Windows và tạo lối tắt màn hình. Bản ZIP portable vẫn có trên trang phát hành.
+- Thêm biểu tượng và thông tin phiên bản cho tệp chạy Windows MSVC. Gói macOS có biểu tượng ứng dụng và chạy ở thanh menu.
+
 ## 0.1.0 — 2026-12-13
 
 - Chuẩn bị bản phát hành đầu tiên cho Windows x64, macOS Apple silicon và macOS Intel.

@@ -21,5 +21,11 @@ serde = { version = "1", features = ["derive"] }
 anyhow = "1"
 log = "0.4"
 
+[build-dependencies]
+embed-resource = "3"
+
+[dev-dependencies]
+png = "0.18"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
